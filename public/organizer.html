@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Organizer dashboard | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <nav aria-label="Main navigation">
+        <a href="/">All events</a>
+        <a href="/login" data-session-control>Sign in</a>
+        <a href="/tickets">My tickets</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Organizer dashboard</h1>
+      <p id="status" class="status" role="status" aria-live="polite">Checking your account…</p>
+      <section id="create-panel" class="panel" hidden>
+        <h2>Create an event</h2>
+        <form id="create-event-form" class="form-grid">
+          <div class="field">
+            <label for="event-title">Event title</label>
+            <input id="event-title" name="title" required />
+          </div>
+          <div class="field">
+            <label for="event-city">City</label>
+            <input id="event-city" name="city" required />
+          </div>
+          <div class="field">
+            <label for="event-venue">Venue</label>
+            <input id="event-venue" name="venue" />
+          </div>
+          <div class="field">
+            <label for="event-starts-at">Start date and time</label>
+            <input id="event-starts-at" name="startsAt" type="datetime-local" required />
+          </div>
+          <button class="primary" type="submit">Create draft event</button>
+        </form>
+      </section>
+      <section id="events-panel" class="panel" hidden>
+        <h2>Your events</h2>
+        <ul id="organizer-events" class="organizer-list"></ul>
+      </section>
+    </main>
+    <script type="module" src="/js/pages/organizer.js"></script>
+    <script type="module" src="/js/navigation.js"></script>
+  </body>
+</html>

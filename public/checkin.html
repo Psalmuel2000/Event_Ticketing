@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Staff check-in | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <nav aria-label="Main navigation">
+        <a href="/">All events</a>
+        <a href="/checkin">Staff check-in</a>
+        <a href="/login" data-session-control>Sign in</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Staff check-in</h1>
+      <p id="status" class="status" role="status" aria-live="polite">Checking your staff access…</p>
+      <section class="panel">
+        <p>Enter the event ID and paste the ticket code from the attendee’s ticket.</p>
+        <form id="checkin-form" class="stacked-form">
+          <div class="field">
+            <label for="event-id">Event ID</label>
+            <input id="event-id" name="eventId" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label for="ticket-code">Ticket code</label>
+            <textarea id="ticket-code" name="ticketCode" rows="4" autocomplete="off" required></textarea>
+          </div>
+          <button class="primary" type="submit">Check in ticket</button>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="/js/pages/checkin.js"></script>
+    <script type="module" src="/js/navigation.js"></script>
+  </body>
+</html>

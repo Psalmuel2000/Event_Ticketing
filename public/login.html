@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in or create account | Event Ticketing</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <nav aria-label="Main navigation">
+        <a href="/">All events</a>
+        <a href="/tickets">My tickets</a>
+        <a href="/organizer">Organizer dashboard</a>
+        <a href="/login" data-session-control>Sign in</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Account</h1>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div class="account-grid">
+        <section class="panel">
+          <h2>Sign in</h2>
+          <form id="login-form" class="stacked-form">
+            <div class="field">
+              <label for="login-email">Email</label>
+              <input id="login-email" name="email" type="email" autocomplete="username" required />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+            </div>
+            <button class="primary" type="submit">Sign in</button>
+          </form>
+        </section>
+        <section class="panel">
+          <h2>Create account</h2>
+          <form id="signup-form" class="stacked-form">
+            <div class="field">
+              <label for="signup-email">Email</label>
+              <input id="signup-email" name="email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="signup-password">Password (at least 8 characters)</label>
+              <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required />
+            </div>
+            <div class="field">
+              <label for="signup-role">Account type</label>
+              <select id="signup-role" name="role" required>
+                <option value="attendee">Attendee</option>
+                <option value="organizer">Organizer</option>
+                <option value="staff">Staff</option>
+              </select>
+            </div>
+            <button class="primary" type="submit">Create account</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/js/pages/login.js"></script>
+    <script type="module" src="/js/navigation.js"></script>
+  </body>
+</html>
