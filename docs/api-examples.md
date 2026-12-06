@@ -29,10 +29,11 @@ an event you can manage.
 
 All protected API calls use `Authorization: Bearer <token>`. Signup and login
 also set an HttpOnly browser session cookie for protected pages. Tokens expire
-after one hour. Public signup always creates an attendee and ignores any role
-in the request body. Provision organizer and staff accounts locally with
-`npm run organizer:create` and `npm run staff:create`. Event organizers assign
-staff to their own events. The application has no administrator role or
+after one hour. Signup accepts `attendee`, `organizer`, or `staff`; omitting the
+role defaults to `attendee`. Staff accounts require an organizer to assign
+them to an event before they can check tickets in. Local operator provisioning
+commands are also available as `npm run organizer:create` and
+`npm run staff:create`. The application has no administrator role or
 role-management endpoint.
 In the examples below, copy the token from each response into the relevant
 shell variable:
@@ -44,12 +45,12 @@ ATTENDEE_TOKEN=paste-attendee-token-here
 
 ## 1. Sign up and log in
 
-Register an attendee. Public signup always creates the attendee role:
+Register an attendee (the role may be `attendee`, `organizer`, or `staff`):
 
 ```bash
 curl -s -X POST http://localhost:3000/api/auth/signup \
   -H 'content-type: application/json' \
-  -d '{"name":"Ada Okafor","phone":"+234 800 000 0000","email":"attendee@example.com","password":"strong-password-1"}'
+  -d '{"name":"Ada Okafor","role":"attendee","email":"attendee@example.com","password":"strong-password-1"}'
 ```
 
 Signup returns `{ "user": { "id", "email", "role" }, "token": "..." }`.
@@ -69,9 +70,8 @@ same message. To check a token:
 curl -s http://localhost:3000/api/auth/me -H "Authorization: Bearer $ORGANIZER_TOKEN"
 ```
 
-Public signup always creates an attendee, even if a caller tries to send a
-different role. Organizer and staff accounts are created by the course
-operator using the local interactive provisioning commands above.
+Public signup rejects roles outside the supported set. Choose `organizer` to
+create events and `staff` to wait for an organizer's event assignment.
 
 ## 2. Create, tier and publish an event (organizer)
 

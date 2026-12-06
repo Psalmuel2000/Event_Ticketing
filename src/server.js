@@ -6,6 +6,7 @@ import { createMockPaymentGateway } from './lib/mockPaymentGateway.js';
 import { getTokenSecret } from './lib/token.js';
 import { createAuthService } from './services/authService.js';
 import { createSqliteRepository } from './repositories/sqlite.js';
+import { createPostgresRepository } from './repositories/postgres.js';
 import { createBookingService } from './services/bookingService.js';
 import { createEventService } from './services/eventService.js';
 import { createWaitlistService } from './services/waitlistService.js';
@@ -63,11 +64,31 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   return server;
 }
 
-let vercelServer;
+let vercelServerPromise;
 
-export default function vercelHandler(request, response) {
-  if (!vercelServer) vercelServer = createTicketingServer();
-  vercelServer.emit('request', request, response);
+function getVercelServer() {
+  if (!vercelServerPromise) {
+    if (process.env.VERCEL === '1' && !process.env.DATABASE_URL) {
+      throw new Error('DATABASE_URL must be configured for durable Vercel data storage');
+    }
+
+    const repository = process.env.DATABASE_URL
+      ? createPostgresRepository()
+      : createSqliteRepository();
+    vercelServerPromise = Promise.resolve(repository.ready)
+      .then(() => createTicketingServer({ repository }))
+      .catch(async (error) => {
+        vercelServerPromise = undefined;
+        await repository.close?.();
+        throw error;
+      });
+  }
+  return vercelServerPromise;
+}
+
+export default async function vercelHandler(request, response) {
+  const server = await getVercelServer();
+  server.emit('request', request, response);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

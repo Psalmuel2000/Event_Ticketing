@@ -3,7 +3,7 @@ import { newId } from '../domain/ids.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { signToken } from '../lib/token.js';
 
-export const SIGNUP_ROLES = Object.freeze(['attendee']);
+export const SIGNUP_ROLES = Object.freeze(['attendee', 'organizer', 'staff']);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVALID_CREDENTIALS = () => new DomainError('INVALID_CREDENTIALS', 'Email or password is incorrect');
@@ -51,7 +51,9 @@ function optionalProfileText(value, field, maximum) {
 }
 
 function emailTaken(error) {
-  return error?.code === 'EMAIL_TAKEN' || /UNIQUE constraint failed:\s*users\.email/i.test(error?.message ?? '');
+  return error?.code === 'EMAIL_TAKEN'
+    || (error?.code === '23505' && error?.constraint === 'users_email_key')
+    || /UNIQUE constraint failed:\s*users\.email/i.test(error?.message ?? '');
 }
 
 export function createAuthService({ repository }) {
@@ -64,9 +66,10 @@ export function createAuthService({ repository }) {
       const body = requireObject(input);
       const email = normalizedEmail(body.email);
       const password = requirePassword(body.password);
-      // Public registration always creates an attendee. Never accept a role
-      // from the request; organizers and staff are provisioned by an operator.
-      const role = 'attendee';
+      const role = body.role === undefined ? 'attendee' : body.role;
+      if (typeof role !== 'string' || !SIGNUP_ROLES.includes(role)) {
+        throw new DomainError('VALIDATION', `role must be one of: ${SIGNUP_ROLES.join(', ')}`);
+      }
 
       const name = optionalProfileText(body.name, 'name', 100);
       const phone = optionalProfileText(body.phone, 'phone', 30);

@@ -65,9 +65,9 @@ For every Build class, work on a branch named `build-N` (for example `build-2`),
 
 - **Frontend:** HTML, CSS, JavaScript (no framework)
 - **Backend:** Node.js 22.13 or newer, JavaScript API
-- **Database:** SQLite
+- **Database:** SQLite for local development; Neon PostgreSQL for Vercel
 - **Tests:** Node's built-in test runner
-- No outside packages are needed. Check your Node version with `node --version`.
+- Check your Node version with `node --version`.
 
 ## Run the app
 
@@ -111,20 +111,21 @@ Login and check-in attempts are limited by IP. The API examples are in
 
 ## Group 47 website
 
-The branded website uses the real event and booking APIs. Start at /, browse at /events.html, sign in at /login.html, register an attendee at /signup.html, and manage attendee tickets at /my-bookings.html and /tickets.html.
-Organizer event creation and management is at /organizer.html; event check-in is at /checkin.html. Organizers can manage only their own events and check in tickets for those events. Organizers can delete an owned event after pending/paid bookings are cancelled or refunded; checked-in tickets prevent deletion. Deleting also removes cancelled/refunded booking history, event tiers, waitlist entries, staff assignments and banner. Staff accounts are assigned to events by their organizer and can check in only those events. Only attendee accounts can book tickets, pay or join/accept waitlist offers. Organizer and staff accounts are provisioned locally with `npm run organizer:create` and `npm run staff:create`; public signup always creates an attendee account. The application supports attendee, organizer, and staff roles. Protected workspaces return 401 when signed out and 403 for the wrong role. Browser sessions use an HttpOnly cookie, and protected APIs also verify the current account role on every request.
+The branded website uses the real event and booking APIs. Start at /, browse at /events.html, sign in at /login.html, register at /signup.html, and manage attendee tickets at /my-bookings.html and /tickets.html. Signup lets users choose attendee, organizer, or staff. Organizers can manage only their own events and check in tickets for those events. Organizers can delete an owned event after pending/paid bookings are cancelled or refunded; checked-in tickets prevent deletion. Deleting also removes cancelled/refunded booking history, event tiers, waitlist entries, staff assignments and banner. Staff must be assigned to an event by its organizer before they can check tickets in. Only attendee accounts can book tickets, pay or join/accept waitlist offers. `npm run organizer:create` and `npm run staff:create` remain available for local operator provisioning. Protected workspaces return 401 when signed out and 403 for the wrong role. Browser sessions use an HttpOnly cookie, and protected APIs also verify the current account role on every request.
 
 ## Deploy to Vercel
 
 The Vercel adapter routes requests through the same Node.js server used locally,
-including protected pages and static files. Vercel Functions use an in-memory
-SQLite database in this configuration: data is temporary and can differ between
-function instances. This is suitable for a demo, not production ticket sales;
-use a persistent database before relying on bookings or accounts.
+including protected pages and static files. Local development uses a SQLite
+file. Vercel uses Neon PostgreSQL so accounts, events, bookings, tickets and
+waitlists persist across function instances. The schema and database constraints
+are initialized on the first request to a new database.
 
 Import the repository into Vercel with the project root as the root directory.
 No custom build command is required. Add `AUTH_TOKEN_SECRET` and
 `TICKET_TOKEN_SECRET` as Vercel environment variables for Preview and
-Production. Each value must be a different, randomly generated secret with at
-least 32 characters. The application can build without these values, but
-authentication and ticket signing require them at runtime.
+Production. Add the Neon connection string as the sensitive `DATABASE_URL`
+environment variable for both environments. Do not commit any of these values.
+The Vercel function intentionally fails at runtime if `DATABASE_URL` is
+missing; it never silently falls back to temporary storage. Each signing
+secret must be different and randomly generated with at least 32 characters.

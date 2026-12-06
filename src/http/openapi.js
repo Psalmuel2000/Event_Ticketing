@@ -61,7 +61,7 @@ export const openApiDocument = {
       post: {
         tags: ['Accounts'],
         summary: 'Create an account',
-        description: 'Creates an attendee account. Any role value in the request body is ignored. Organizer and staff accounts are provisioned by an operator. Passwords are stored as scrypt hashes and are never returned.',
+        description: 'Creates an account with the selected attendee, organizer, or staff role; omitted role defaults to attendee. Staff need an organizer to assign them to an event before check-in. Passwords are stored as scrypt hashes and are never returned.',
         operationId: 'signup',
         security: anyone,
         requestBody: { required: true, ...json(ref('SignupRequest')) },
@@ -495,7 +495,7 @@ export const openApiDocument = {
         required: ['email', 'password'],
         properties: {
           name: { type: 'string', maxLength: 100 },
-          phone: { type: 'string', maxLength: 30 },
+          role: { type: 'string', enum: ['attendee', 'organizer', 'staff'], default: 'attendee' },
           email: { type: 'string', format: 'email' },
           password: { type: 'string', minLength: 8, writeOnly: true },
         },

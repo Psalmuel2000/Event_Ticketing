@@ -43,7 +43,7 @@
           "Accounts"
         ],
         "summary": "Create an account",
-        "description": "Creates an attendee account. Any role value in the request body is ignored. Organizer and staff accounts are provisioned by an operator. Passwords are stored as scrypt hashes and are never returned.",
+        "description": "Creates an account with the selected attendee, organizer, or staff role; omitted role defaults to attendee. Staff need an organizer to assign them to an event before check-in. Passwords are stored as scrypt hashes and are never returned.",
         "operationId": "signup",
         "security": [],
         "requestBody": {
@@ -2827,9 +2827,14 @@
             "type": "string",
             "maxLength": 100
           },
-          "phone": {
+          "role": {
             "type": "string",
-            "maxLength": 30
+            "enum": [
+              "attendee",
+              "organizer",
+              "staff"
+            ],
+            "default": "attendee"
           },
           "email": {
             "type": "string",

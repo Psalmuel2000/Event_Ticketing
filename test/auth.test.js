@@ -43,14 +43,7 @@ describe('authentication and authorization', () => {
   }
 
   async function signup(email, role = 'attendee', password = 'correct horse battery') {
-    const result = await request('POST', '/api/auth/signup', { body: { email, password } });
-    // Tests provision privileged course accounts directly; signup remains attendee-only.
-    if (result.status === 201 && role !== 'attendee') {
-      await repository.updateUserRole(result.body.user.id, role);
-      const user = { ...result.body.user, role };
-      return { ...result, body: { ...result.body, user, token: signToken({ sub: user.id, role }) } };
-    }
-    return result;
+    return request('POST', '/api/auth/signup', { body: { email, password, role } });
   }
 
   async function createPublishedEvent(organizerToken) {
@@ -106,7 +99,7 @@ describe('authentication and authorization', () => {
     assert.equal(duplicate.body.error.code, 'EMAIL_TAKEN');
   });
 
-  it('stores attendee profile details and ignores role escalation attempts at signup', async () => {
+  it('stores signup roles and profile details, and rejects unsupported roles', async () => {
     const result = await request('POST', '/api/auth/signup', {
       body: {
         name: 'Ada Okafor',
@@ -123,13 +116,31 @@ describe('authentication and authorization', () => {
     assert.equal(me.body.user.name, 'Ada Okafor');
     assert.equal(me.body.user.phone, '+234 800 000 0000');
 
-    for (const role of ['organizer', 'staff', 'unsupported']) {
+    for (const role of ['organizer', 'staff']) {
       const attemptedSignup = await request('POST', '/api/auth/signup', {
         body: { email: `public-${role}@example.com`, password: 'correct horse battery', role },
       });
       assert.equal(attemptedSignup.status, 201);
-      assert.equal(attemptedSignup.body.user.role, 'attendee', `signup must ignore requested ${role} role`);
+      assert.equal(attemptedSignup.body.user.role, role, `signup must retain the selected ${role} role`);
+      const tokenUser = await request('GET', '/api/auth/me', { token: attemptedSignup.body.token });
+      assert.equal(tokenUser.body.user.role, role);
     }
+
+    const unsupportedRole = await request('POST', '/api/auth/signup', {
+      body: { email: 'public-invalid@example.com', password: 'correct horse battery', role: 'admin' },
+    });
+    assert.equal(unsupportedRole.status, 400);
+    assert.equal(unsupportedRole.body.error.code, 'VALIDATION');
+  });
+
+  it('replaces the phone field with a required signup role selector', async () => {
+    const response = await request('GET', '/signup.html');
+    assert.equal(response.status, 200);
+    assert.match(response.body, /<select id="signup-role" name="role" required>/);
+    assert.match(response.body, /<option value="attendee">Attendee<\/option>/);
+    assert.match(response.body, /<option value="organizer">Organizer<\/option>/);
+    assert.match(response.body, /<option value="staff">Staff<\/option>/);
+    assert.doesNotMatch(response.body, /id="signup-phone"|name="phone"/);
   });
 
   it('logs in with the correct password', async () => {

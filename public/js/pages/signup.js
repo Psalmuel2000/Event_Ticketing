@@ -43,14 +43,22 @@ form.addEventListener('submit', async (event) => {
   try {
     const result = await api.signup({
       name: fullName,
-      phone: fields.phone,
+      role: fields.role,
       email: fields.email,
       password,
     });
     saveToken(result.token);
     status.classList.add('form-message--success');
-    status.textContent = 'Your attendee account is ready. Opening My Tickets…';
-    location.assign('/my-bookings.html');
+    if (result.user.role === 'organizer') {
+      status.textContent = 'Your organizer account is ready. Opening your organizer workspace…';
+      location.assign('/organizer.html');
+    } else if (result.user.role === 'staff') {
+      status.textContent = 'Your staff account is ready. An organizer must assign you to an event before check-in.';
+      location.assign('/checkin.html');
+    } else {
+      status.textContent = 'Your attendee account is ready. Opening My Tickets…';
+      location.assign('/my-bookings.html');
+    }
   } catch (error) {
     status.classList.add('form-message--error');
     status.textContent = error.message;

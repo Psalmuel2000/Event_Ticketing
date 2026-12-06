@@ -1,21 +1,24 @@
 {
-    "name":  "group47-event-ticketing",
-    "version":  "1.0.0",
-    "private":  true,
-    "description":  "DSA 2.0 Group 47 Event Ticketing Platform",
-    "type":  "module",
-    "engines":  {
-                    "node":  "\u003e=22.13"
-                },
-    "scripts":  {
-                    "start":  "node --disable-warning=ExperimentalWarning src/server.js",
-                    "test":  "node --disable-warning=ExperimentalWarning --test --test-reporter=spec",
-                    "demo":  "node scripts/demo.js",
-                    "benchmark":  "node scripts/benchmark-lookup.js",
-                    "export:openapi":  "node scripts/export-openapi.js",
-                    "seed":  "node --disable-warning=ExperimentalWarning scripts/seed.js",
-                    "oversell":  "node --disable-warning=ExperimentalWarning scripts/oversell-demo.js",
-                    "staff:create":  "node --disable-warning=ExperimentalWarning scripts/provision-account.js staff",
-                    "organizer:create":  "node --disable-warning=ExperimentalWarning scripts/provision-account.js organizer"
-                }
+    "name": "group47-event-ticketing",
+    "version": "1.0.0",
+    "private": true,
+    "description": "DSA 2.0 Group 47 Event Ticketing Platform",
+    "type": "module",
+    "engines": {
+        "node": ">=22.13"
+    },
+    "scripts": {
+        "start": "node --disable-warning=ExperimentalWarning src/server.js",
+        "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec",
+        "demo": "node scripts/demo.js",
+        "benchmark": "node scripts/benchmark-lookup.js",
+        "export:openapi": "node scripts/export-openapi.js",
+        "seed": "node --disable-warning=ExperimentalWarning scripts/seed.js",
+        "oversell": "node --disable-warning=ExperimentalWarning scripts/oversell-demo.js",
+        "staff:create": "node --disable-warning=ExperimentalWarning scripts/provision-account.js staff",
+        "organizer:create": "node --disable-warning=ExperimentalWarning scripts/provision-account.js organizer"
+    },
+    "dependencies": {
+        "@neondatabase/serverless": "^1.2.2"
+    }
 }
