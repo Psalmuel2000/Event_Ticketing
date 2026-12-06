@@ -56,7 +56,11 @@ export function verifyToken(token, {
   if (header?.alg !== 'HS256') throw new Error('Unsupported token algorithm');
   if (header?.typ !== 'JWT') throw new Error('Malformed token header');
 
+  if (!/^[A-Za-z0-9_-]+$/.test(signatureSegment)) throw new Error('Malformed token signature');
   const suppliedSignature = Buffer.from(signatureSegment, 'base64url');
+  // Node's base64url decoder accepts alternate final characters whose unused
+  // low bits differ but decode to the same bytes. Require the canonical form.
+  if (suppliedSignature.toString('base64url') !== signatureSegment) throw new Error('Non-canonical token signature');
   const expectedSignature = signature(`${headerSegment}.${payloadSegment}`, key);
   if (suppliedSignature.length !== expectedSignature.length || !timingSafeEqual(suppliedSignature, expectedSignature)) {
     throw new Error('Invalid token signature');

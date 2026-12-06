@@ -1,4 +1,4 @@
-# API examples (Build 9)
+# Group 47 API examples
 
 Start the app in PowerShell. Generate separate secrets for login tokens and
 ticket codes, then start the server in the same window:
@@ -27,9 +27,15 @@ survives a restart. `npm run seed` creates sample events; those legacy events
 do not have credentials for their organizer, so use the organizer page to make
 an event you can manage.
 
-All protected calls use `Authorization: Bearer <token>`. Signup and login
-return a token that expires after one hour. In the examples below, copy the
-token from each response into the relevant shell variable:
+All protected API calls use `Authorization: Bearer <token>`. Signup and login
+also set an HttpOnly browser session cookie for protected pages. Tokens expire
+after one hour. Public signup always creates an attendee and ignores any role
+in the request body. Provision organizer and staff accounts locally with
+`npm run organizer:create` and `npm run staff:create`. Event organizers assign
+staff to their own events. The application has no administrator role or
+role-management endpoint.
+In the examples below, copy the token from each response into the relevant
+shell variable:
 
 ```bash
 ORGANIZER_TOKEN=paste-organizer-token-here
@@ -38,12 +44,12 @@ ATTENDEE_TOKEN=paste-attendee-token-here
 
 ## 1. Sign up and log in
 
-Create an organizer account (repeat with role `attendee` for a buyer):
+Register an attendee. Public signup always creates the attendee role:
 
 ```bash
 curl -s -X POST http://localhost:3000/api/auth/signup \
   -H 'content-type: application/json' \
-  -d '{"email":"organizer@example.com","password":"strong-password-1","role":"organizer"}'
+  -d '{"name":"Ada Okafor","phone":"+234 800 000 0000","email":"attendee@example.com","password":"strong-password-1"}'
 ```
 
 Signup returns `{ "user": { "id", "email", "role" }, "token": "..." }`.
@@ -62,6 +68,10 @@ same message. To check a token:
 ```bash
 curl -s http://localhost:3000/api/auth/me -H "Authorization: Bearer $ORGANIZER_TOKEN"
 ```
+
+Public signup always creates an attendee, even if a caller tries to send a
+different role. Organizer and staff accounts are created by the course
+operator using the local interactive provisioning commands above.
 
 ## 2. Create, tier and publish an event (organizer)
 
@@ -91,13 +101,52 @@ curl -s -X POST "http://localhost:3000/api/events/$EVENT_ID/publish" \
 `GET /api/events/mine` lists only the signed-in organizer’s events. Another
 organizer gets `403 FORBIDDEN` if they try to change this event.
 
-## 3. Browse events (anyone)
-
-Search supports `q` (title or venue), `city`, `from`, `to`, `maxPriceCents`,
-`onlyAvailable=true` and `sort=date|price|availability`:
+An organizer can permanently delete an event they own after all attendees have
+cancelled or refunded their bookings. This also permanently deletes those
+cancelled/refunded booking and ticket records, plus ticket tiers, waitlist
+entries, staff assignments and the uploaded banner. Pending, paid or checked-in
+bookings block deletion; attendees must resolve those bookings first:
 
 ```bash
-curl -s 'http://localhost:3000/api/events?city=lagos&maxPriceCents=300000&sort=price'
+curl -s -X DELETE "http://localhost:3000/api/events/$EVENT_ID" \
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
+```
+
+The API returns `409 EVENT_HAS_ACTIVE_BOOKINGS` while a pending, paid or
+checked-in booking remains. Attendees can cancel/refund pending or paid
+bookings; a checked-in ticket prevents deletion.
+
+The event owner can view all bookings and attendee names for one of their
+events. Each row includes the event ID that staff can cross-check with the
+attendee’s ticket. Attendee emails and account IDs are not returned:
+
+```bash
+curl -s "http://localhost:3000/api/events/$EVENT_ID/bookings" \
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
+```
+
+The event detail page, attendee booking card, and digital ticket also display
+the event ID. At check-in, staff select the event and compare the ID shown on
+the attendee ticket; the signed QR itself intentionally contains only a booking
+reference and issue time.
+
+The organizer dashboard summary is scoped to the signed-in organizer and
+includes their event counts, net demo revenue after refunds, available ticket
+inventory and up to eight recent bookings:
+
+```bash
+curl -s http://localhost:3000/api/organizer/overview \
+  -H "Authorization: Bearer $ORGANIZER_TOKEN"
+```
+
+## 3. Browse events (anyone)
+
+Search supports `q` (event text), `category`, `city`, `from`, `to`,
+`maxPriceCents`, `onlyAvailable=true` and
+`sort=date|newest|price|availability`:
+
+```bash
+curl -s 'http://localhost:3000/api/events?category=Music&city=lagos&maxPriceCents=300000&sort=newest'
 curl -s "http://localhost:3000/api/events/$EVENT_ID"
 ```
 
@@ -113,6 +162,11 @@ curl -s -X POST http://localhost:3000/api/bookings \
   -H 'content-type: application/json' -H "Authorization: Bearer $ATTENDEE_TOKEN" \
   -d "{\"tierId\":\"$TIER_ID\",\"quantity\":2}"
 ```
+
+Only attendee accounts can create and pay for bookings. Organizer and staff
+accounts may browse event listings, but the booking controls are unavailable
+to them and the API returns `403 FORBIDDEN` if they try to book, pay, or use a
+waitlist offer.
 
 Copy the returned reference into `REF`. The mock gateway accepts
 `tok_success` and declines `tok_declined` (the booking stays pending so payment
@@ -165,20 +219,61 @@ curl -s -X POST "http://localhost:3000/api/waitlist/$WAITLIST_ENTRY_ID/accept" \
 The returned booking is pending. Pay it through the same `/api/bookings/$REF/pay`
 endpoint shown above; a declined mock card can be retried before `holdUntil`.
 
-## 5. Ticket code and staff check-in
+## 5. Individual tickets, QR codes and staff check-in
 
-After the booking is paid, its attendee can request a signed ticket code. The
-code contains only the booking reference and issue time, so it can be encoded
-as a QR code without exposing personal information:
+Payment creates one individual ticket record for every seat. An attendee can
+view only their own tickets at `/tickets.html` or through `GET /api/tickets`.
+Each record has its own Ticket ID and signed `ticketCode`; cancelled and
+refunded tickets do not include a usable code. The code binds the Ticket ID,
+booking reference and Event ID with an issue time and contains no personal
+information.
+
+To request a code for one ticket, pass its `ticketId`:
 
 ```bash
-curl -s "http://localhost:3000/api/bookings/$REF/ticket-token" \
+TICKET_ID=paste-individual-ticket-id-here
+curl -s "http://localhost:3000/api/bookings/$REF/ticket-token?ticketId=$TICKET_ID" \
   -H "Authorization: Bearer $ATTENDEE_TOKEN"
 ```
 
-Create or sign in to a staff account and copy its token into `STAFF_TOKEN`.
-Staff enter the event ID and paste the returned `ticketCode` at
-http://localhost:3000/checkin, or call the route directly:
+The QR on the attendee's digital ticket is generated from that signed code by
+the vendored local encoder. A booking for three seats has three Ticket IDs and
+three distinct QR codes.
+
+Provision a staff account in a local interactive terminal, then sign in through
+the site and copy its token into `STAFF_TOKEN`:
+
+```powershell
+npm run staff:create
+```
+
+Public signup rejects the `staff` role. The event's organizer must assign the
+staff account to the event or to a specific ticket category before check-in.
+An event-wide assignment covers all categories unless the same staff member
+also has category-scoped assignments; those assignments then restrict access
+to the selected categories. To assign an existing staff user to the whole event:
+
+```bash
+STAFF_USER_ID=paste-staff-user-id-here
+curl -s -X POST "http://localhost:3000/api/events/$EVENT_ID/staff" \
+  -H 'content-type: application/json' -H "Authorization: Bearer $ORGANIZER_TOKEN" \
+  -d "{\"userId\":\"$STAFF_USER_ID\"}"
+```
+
+To assign that staff member to one category instead, use its tier ID. The
+organizer can find tier IDs from `GET /api/events/$EVENT_ID`:
+
+```bash
+TIER_ID=paste-ticket-category-id-here
+curl -s -X POST "http://localhost:3000/api/events/$EVENT_ID/tiers/$TIER_ID/staff" \
+  -H 'content-type: application/json' -H "Authorization: Bearer $ORGANIZER_TOKEN" \
+  -d "{\"userId\":\"$STAFF_USER_ID\"}"
+```
+
+Staff select an assigned event at `/checkin.html`, then scan the attendee QR
+or paste its signed token. They can also enter the exact Ticket ID printed on
+the attendee ticket. Category-scoped staff see only their assigned ticket
+categories in `GET /api/checkin/events`. The check-in request is:
 
 ```bash
 STAFF_TOKEN=paste-staff-token-here
@@ -188,11 +283,14 @@ curl -s -X POST http://localhost:3000/api/checkin \
   -d "{\"eventId\":\"$EVENT_ID\",\"ticketCode\":\"$TICKET_CODE\"}"
 ```
 
-Only a staff account can check in a ticket. The first valid scan returns
-`status: "admitted"`; a repeated scan returns `409 DUPLICATE` and includes
-`firstUsedAt`. Forged, cancelled, refunded or wrong-event codes return
-`400 INVALID`. Login allows 10 attempts per IP per 15 minutes; check-in allows
-20 attempts per IP per minute.
+The first valid scan returns `status: "admitted"` and the attendee, event,
+Ticket ID, category, booking reference and check-in time. A repeated scan
+returns `409 DUPLICATE` and includes `firstUsedAt`. A forged code or unknown
+Ticket ID returns `400 INVALID`; a wrong selected event returns
+`409 EVENT_MISMATCH`; a cancelled or refunded ticket returns
+`409 ADMISSION_REJECTED`. A staff account without access to the event or
+ticket category receives `403 FORBIDDEN`. Login allows 10 attempts
+per IP per 15 minutes; check-in allows 20 attempts per IP per minute.
 
 ## Errors
 
@@ -207,12 +305,14 @@ Duplicate check-in errors also include the `firstUsedAt` timestamp.
 | `FORBIDDEN` | 403 | Account role cannot perform this action, or organizer does not own event |
 | `NOT_FOUND` | 404 | Missing resource or another attendee’s private booking |
 | `EMAIL_TAKEN` | 409 | Email is already registered |
-| `SOLD_OUT`, `INVALID_STATE`, `INVALID_TRANSITION` | 409 | Request conflicts with current state |
+| `SOLD_OUT`, `INVALID_STATE`, `INVALID_TRANSITION`, `EVENT_HAS_ACTIVE_BOOKINGS` | 409 | Request conflicts with current event or booking state |
 | `EVENT_STARTED`, `BOOKING_EXPIRED` | 409 | Event has started or the booking hold expired |
 | `NOT_SOLD_OUT`, `ALREADY_ON_WAITLIST`, `OFFER_EXPIRED` | 409 | Waitlist join or offer conflicts with current state |
 | `REFUND_FAILED` | 502 | Mock payment gateway could not complete a refund |
-| `INVALID` | 400 | Ticket code is forged, cancelled, refunded, or for another event |
+| `INVALID` | 400 | Ticket code is forged or unknown, or the supplied Ticket ID does not exist |
 | `DUPLICATE` | 409 | Ticket was already checked in; includes `firstUsedAt` |
+| `EVENT_MISMATCH` | 409 | Ticket belongs to another selected event |
+| `ADMISSION_REJECTED` | 409 | Ticket belongs to a cancelled or refunded booking |
 | `RATE_LIMITED` | 429 | Login or check-in attempt limit reached for this IP |
 
 ## Health check

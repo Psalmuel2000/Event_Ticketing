@@ -12,7 +12,10 @@ export function createMemoryRepository() {
   const events = new Map(); // eventId -> event
   const tiers = new Map(); // tierId -> tier
   const bookings = new Map(); // reference -> booking  (O(1) lookup by reference)
+  const tickets = new Map(); // ticketId -> individual admission ticket
   const waitlist = new Map(); // id -> waitlist entry
+  const staffAssignments = new Map(); // `${eventId}:${staffId}` -> assignment
+  const staffTierAssignments = new Map(); // `${tierId}:${staffId}` -> category-scoped assignment
   const users = new Map(); // userId -> user
   const userIdsByEmail = new Map(); // normalized email -> userId
 
@@ -46,6 +49,15 @@ export function createMemoryRepository() {
     async findUserById(id) {
       return copy(users.get(id));
     },
+    async listUsers() {
+      return [...users.values()].map(copy);
+    },
+    async updateUserRole(id, role) {
+      const user = users.get(id);
+      if (!user) return undefined;
+      user.role = role;
+      return copy(user);
+    },
 
     async insertEvent(event) {
       events.set(event.id, copy(event));
@@ -58,11 +70,91 @@ export function createMemoryRepository() {
       events.set(event.id, copy(event));
       return copy(event);
     },
+    async deleteEventIfNoActiveBookings(eventId) {
+      if (!events.has(eventId)) return { deleted: false, reason: 'not-found' };
+      const eventBookings = [...bookings.values()].filter((booking) => booking.eventId === eventId);
+      if (eventBookings.some((booking) => !['cancelled', 'refunded'].includes(booking.status))) {
+        return { deleted: false, reason: 'active-bookings' };
+      }
+      const deletedReferences = new Set(eventBookings.map((booking) => booking.reference));
+      for (const reference of deletedReferences) bookings.delete(reference);
+      for (const [ticketId, ticket] of tickets) {
+        if (deletedReferences.has(ticket.bookingReference)) tickets.delete(ticketId);
+      }
+      const tierIds = new Set([...tiers.values()].filter((tier) => tier.eventId === eventId).map((tier) => tier.id));
+      for (const tierId of tierIds) tiers.delete(tierId);
+      for (const [entryId, entry] of waitlist) {
+        if (tierIds.has(entry.tierId)) waitlist.delete(entryId);
+      }
+      for (const [key, assignment] of staffAssignments) {
+        if (assignment.eventId === eventId) staffAssignments.delete(key);
+      }
+      for (const [key, assignment] of staffTierAssignments) {
+        if (tierIds.has(assignment.tierId)) staffTierAssignments.delete(key);
+      }
+      return { deleted: events.delete(eventId), reason: undefined };
+    },
     async listEvents() {
       return [...events.values()].map(copy);
     },
     async listEventsByOrganizer(organizerId) {
       return [...events.values()].filter((event) => event.organizerId === organizerId).map(copy);
+    },
+    async listEventsForStaff(staffId) {
+      const assignedEventIds = new Set([
+        ...[...staffAssignments.values()].filter((assignment) => assignment.staffId === staffId).map((assignment) => assignment.eventId),
+        ...[...staffTierAssignments.values()]
+          .filter((assignment) => assignment.staffId === staffId)
+          .map((assignment) => tiers.get(assignment.tierId)?.eventId)
+          .filter(Boolean),
+      ]);
+      return [...assignedEventIds].map((eventId) => copy(events.get(eventId))).filter(Boolean);
+    },
+    async hasStaffEventAccess(staffId, eventId) {
+      return staffAssignments.has(`${eventId}:${staffId}`);
+    },
+    async hasStaffCheckinAccess(staffId, eventId) {
+      return staffAssignments.has(`${eventId}:${staffId}`) || [...staffTierAssignments.values()].some(
+        (assignment) => assignment.staffId === staffId && tiers.get(assignment.tierId)?.eventId === eventId,
+      );
+    },
+    async hasStaffTicketAccess(staffId, eventId, tierId) {
+      const scopedAssignments = [...staffTierAssignments.values()].filter(
+        (assignment) => assignment.staffId === staffId && tiers.get(assignment.tierId)?.eventId === eventId,
+      );
+      if (scopedAssignments.length) return scopedAssignments.some((assignment) => assignment.tierId === tierId);
+      return staffAssignments.has(`${eventId}:${staffId}`);
+    },
+    async listStaffForEvent(eventId) {
+      return [...staffAssignments.values()].filter((assignment) => assignment.eventId === eventId).map(copy);
+    },
+    async assignStaffToEvent(staffId, eventId, assignedBy, assignedAt) {
+      if (users.get(staffId)?.role !== 'staff' || !events.has(eventId)) return undefined;
+      const key = `${eventId}:${staffId}`;
+      if (!staffAssignments.has(key)) staffAssignments.set(key, { staffId, eventId, assignedBy, assignedAt });
+      return copy(staffAssignments.get(key));
+    },
+    async removeStaffFromEvent(staffId, eventId) {
+      return staffAssignments.delete(`${eventId}:${staffId}`);
+    },
+    async listStaffTierAssignmentsForEvent(eventId) {
+      return [...staffTierAssignments.values()]
+        .filter((assignment) => tiers.get(assignment.tierId)?.eventId === eventId)
+        .map(copy);
+    },
+    async listStaffTierAssignmentsForStaffAndEvent(staffId, eventId) {
+      return [...staffTierAssignments.values()]
+        .filter((assignment) => assignment.staffId === staffId && tiers.get(assignment.tierId)?.eventId === eventId)
+        .map(copy);
+    },
+    async assignStaffToTier(staffId, tierId, assignedBy, assignedAt) {
+      if (users.get(staffId)?.role !== 'staff' || !tiers.has(tierId)) return undefined;
+      const key = `${tierId}:${staffId}`;
+      if (!staffTierAssignments.has(key)) staffTierAssignments.set(key, { staffId, tierId, assignedBy, assignedAt });
+      return copy(staffTierAssignments.get(key));
+    },
+    async removeStaffFromTier(staffId, tierId) {
+      return staffTierAssignments.delete(`${tierId}:${staffId}`);
     },
 
     async insertTier(tier) {
@@ -103,6 +195,12 @@ export function createMemoryRepository() {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map(copy);
     },
+    async listBookingsByEvent(eventId) {
+      return [...bookings.values()]
+        .filter((booking) => booking.eventId === eventId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(copy);
+    },
     async updateBooking(booking) {
       bookings.set(booking.reference, copy(booking));
       return copy(booking);
@@ -114,17 +212,63 @@ export function createMemoryRepository() {
         throw new Error(`Could not release ${current.quantity} seats for ${reference}`);
       }
       bookings.set(reference, copy(booking));
+      if (['cancelled', 'refunded'].includes(booking.status)) {
+        for (const ticket of tickets.values()) {
+          if (ticket.bookingReference === reference && ticket.status === 'valid') ticket.status = booking.status;
+        }
+      }
       return copy(booking);
+    },
+    async transitionBookingWithTickets(reference, expectedStatus, booking, newTickets) {
+      const current = bookings.get(reference);
+      if (!current || current.status !== expectedStatus) return undefined;
+      if (booking.status !== 'paid' || newTickets.length !== booking.quantity) {
+        throw new Error('A paid booking must issue exactly one ticket per seat');
+      }
+      if ([...tickets.values()].some((ticket) => ticket.bookingReference === reference)) {
+        throw new Error('Tickets have already been issued for this booking');
+      }
+      const ids = new Set([...tickets.keys()]);
+      for (const ticket of newTickets) {
+        if (
+          ids.has(ticket.ticketId) || ticket.bookingReference !== reference || ticket.attendeeId !== booking.userId ||
+          ticket.eventId !== booking.eventId || ticket.tierId !== booking.tierId || ticket.status !== 'valid' || ticket.checkedInAt != null
+        ) {
+          throw new Error('Ticket IDs must be unique and ticket records must match their paid booking');
+        }
+        ids.add(ticket.ticketId);
+      }
+      bookings.set(reference, copy(booking));
+      for (const ticket of newTickets) tickets.set(ticket.ticketId, copy(ticket));
+      return copy(booking);
+    },
+    async findTicket(ticketId) {
+      return copy(tickets.get(ticketId));
+    },
+    async listTicketsByBooking(reference) {
+      return [...tickets.values()].filter((ticket) => ticket.bookingReference === reference).map(copy);
+    },
+    async listTicketsByAttendee(attendeeId) {
+      return [...tickets.values()]
+        .filter((ticket) => ticket.attendeeId === attendeeId)
+        .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt) || a.ticketId.localeCompare(b.ticketId))
+        .map(copy);
     },
     async listPendingBookings() {
       return [...bookings.values()].filter((booking) => booking.status === 'pending').map(copy);
     },
-    // The same atomic compare-and-set contract as SQLite's conditional UPDATE.
-    async checkInBooking(reference, eventId, checkedInAt) {
+    // The same atomic per-ticket compare-and-set contract as SQLite.
+    async checkInTicket(ticketId, reference, eventId, checkedInAt) {
+      const ticket = tickets.get(ticketId);
       const booking = bookings.get(reference);
-      if (!booking || booking.eventId !== eventId || booking.status !== 'paid') return false;
-      booking.status = 'checked_in';
-      booking.checkedInAt = checkedInAt;
+      if (!ticket || !booking || ticket.bookingReference !== reference || ticket.eventId !== eventId ||
+          !['paid', 'checked_in'].includes(booking.status) || ticket.status !== 'valid') return false;
+      ticket.status = 'checked_in';
+      ticket.checkedInAt = checkedInAt;
+      if (booking.status === 'paid') {
+        booking.status = 'checked_in';
+        booking.checkedInAt = checkedInAt;
+      }
       return true;
     },
 

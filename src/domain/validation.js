@@ -27,9 +27,10 @@ export function requireDate(value, field) {
   return date.toISOString();
 }
 
-export function requireQuantity(quantity) {
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_TICKETS_PER_BOOKING) {
-    throw new DomainError('VALIDATION', `quantity must be between 1 and ${MAX_TICKETS_PER_BOOKING}`);
+export function requireQuantity(quantity, max = MAX_TICKETS_PER_BOOKING) {
+  const limit = Number.isInteger(max) ? Math.min(max, MAX_TICKETS_PER_BOOKING) : MAX_TICKETS_PER_BOOKING;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > limit) {
+    throw new DomainError('VALIDATION', `quantity must be between 1 and ${limit}`);
   }
   return quantity;
 }

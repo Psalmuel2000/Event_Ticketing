@@ -1,12 +1,19 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createAppServer } from '../src/http/app.js';
+import { createTicketingServer } from '../src/server.js';
+import { createMemoryRepository } from '../src/repositories/memory.js';
+import { signToken } from '../src/lib/token.js';
+
+process.env.AUTH_TOKEN_SECRET = 'test-secret-for-protected-page-checks';
 
 describe('HTTP app', () => {
-  const server = createAppServer();
+  const repository = createMemoryRepository();
+  const server = createTicketingServer({ repository });
   let baseUrl;
 
   before(async () => {
+    await repository.insertUser({ id: 'http-staff', email: 'http-staff@example.test', role: 'staff', passwordHash: 'test-only-password-hash' });
     await new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(0, '127.0.0.1', resolve);
@@ -58,10 +65,12 @@ describe('HTTP app', () => {
   });
 
   it('serves the staff check-in page and external module', async () => {
-    const response = await fetch(`${baseUrl}/checkin`);
+    const staffToken = signToken({ sub: 'http-staff', role: 'staff' });
+    const response = await fetch(`${baseUrl}/checkin`, { headers: { cookie: `group47_session=${staffToken}` } });
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
     const html = await response.text();
-    assert.match(html, /Staff check-in/);
+    assert.match(html, /Ticket check-in/);
     assert.match(html, /\/js\/pages\/checkin.js/);
     assert.doesNotMatch(html, /<script\s*>/i);
   });

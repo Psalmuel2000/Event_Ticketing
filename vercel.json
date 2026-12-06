@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/dispatch/__vercel_root"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/api/dispatch/:path*"
+    }
+  ],
+  "functions": {
+    "api/dispatch/[...path].js": {
+      "includeFiles": "{public/**,src/db/schema.sql}"
+    }
+  }
+}

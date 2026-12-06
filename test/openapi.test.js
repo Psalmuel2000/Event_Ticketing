@@ -24,15 +24,29 @@ describe('OpenAPI document', () => {
       'GET /health',
       'POST /api/auth/signup',
       'POST /api/auth/login',
+      'POST /api/auth/logout',
       'GET /api/auth/me',
       'POST /api/events',
       'GET /api/events',
       'GET /api/events/mine',
+      'GET /api/organizer/overview',
       'GET /api/events/{id}',
+      'PATCH /api/events/{id}',
+      'GET /api/events/{id}/bookings',
+      'GET /api/events/{id}/staff',
+      'POST /api/events/{id}/staff',
+      'DELETE /api/events/{id}/staff/{userId}',
+      'POST /api/events/{id}/tiers/{tierId}/staff',
+      'DELETE /api/events/{id}/tiers/{tierId}/staff/{userId}',
+      'DELETE /api/events/{id}',
       'POST /api/events/{id}/tiers',
+      'PATCH /api/events/{id}/tiers/{tierId}',
+      'POST /api/events/{id}/banner',
+      'DELETE /api/events/{id}/banner',
       'POST /api/events/{id}/publish',
       'POST /api/events/{id}/unpublish',
       'GET /api/bookings',
+      'GET /api/tickets',
       'POST /api/bookings',
       'GET /api/bookings/{reference}',
       'GET /api/bookings/{reference}/ticket-token',
@@ -42,6 +56,7 @@ describe('OpenAPI document', () => {
       'GET /api/waitlist/mine',
       'POST /api/waitlist',
       'POST /api/waitlist/{id}/accept',
+      'GET /api/checkin/events',
       'POST /api/checkin',
     ];
     assert.deepEqual(operations.map(({ method, path }) => `${method} ${path}`).sort(), expected.sort());
@@ -53,5 +68,10 @@ describe('OpenAPI document', () => {
       const [, , group, name] = target.split('/');
       assert.ok(openApiDocument.components[group]?.[name], `${target} is not defined`);
     }
+  });
+
+  it('exposes only attendee, organizer, and staff roles and no administrator routes', () => {
+    assert.deepEqual(openApiDocument.components.schemas.User.properties.role.enum, ['attendee', 'organizer', 'staff']);
+    assert.equal(Object.keys(openApiDocument.paths).some((path) => path.startsWith('/api/admin')), false);
   });
 });

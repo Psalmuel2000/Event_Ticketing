@@ -58,6 +58,14 @@ describe('event search', () => {
       assert.deepEqual(titles(filterEvents(summaries, { city: 'lagos' })).sort(), ['Food Fair', 'Jazz Night']);
     });
 
+    it('by event category, ignoring case', () => {
+      const events = [
+        { id: 'a', title: 'A', city: 'Lagos', venue: '', startsAt: '2027-01-01', category: 'Music', minPriceCents: 0, seatsLeft: 1 },
+        { id: 'b', title: 'B', city: 'Lagos', venue: '', startsAt: '2027-01-01', category: 'Technology', minPriceCents: 0, seatsLeft: 1 },
+      ];
+      assert.deepEqual(titles(filterEvents(events, { category: 'music' })), ['A']);
+    });
+
     it('by text in the title or venue', () => {
       assert.deepEqual(titles(filterEvents(summaries, { q: 'summit' })), ['Tech Summit']);
       assert.deepEqual(titles(filterEvents(summaries, { q: 'ibadan hall' })), ['Sold Out Gig']);
@@ -99,6 +107,14 @@ describe('event search', () => {
         'Jazz Night',
         'Sold Out Gig',
       ]);
+    });
+
+    it('by newest event creation time, newest first', () => {
+      const events = [
+        { id: 'old', title: 'Old', createdAt: '2026-01-01T00:00:00Z' },
+        { id: 'new', title: 'New', createdAt: '2026-02-01T00:00:00Z' },
+      ];
+      assert.deepEqual(titles(sortEvents(events, 'newest')), ['New', 'Old']);
     });
 
     it('does not change the input and rejects unknown sort keys', () => {

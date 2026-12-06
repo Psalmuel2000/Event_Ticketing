@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { verifyToken } from '../lib/token.js';
+import { sessionTokenFromRequest } from './sessionCookie.js';
 import { Router } from './router.js';
 import { applySecurityHeaders } from './securityHeaders.js';
 
@@ -39,18 +41,69 @@ const STATUS_BY_CODE = {
   EMAIL_TAKEN: 409,
   EVENT_STARTED: 409,
   BOOKING_EXPIRED: 409,
+  EVENT_HAS_ACTIVE_BOOKINGS: 409,
   REFUND_FAILED: 502,
   NOT_SOLD_OUT: 409,
   ALREADY_ON_WAITLIST: 409,
   OFFER_EXPIRED: 409,
   INVALID: 400,
   DUPLICATE: 409,
+  EVENT_MISMATCH: 409,
+  ADMISSION_REJECTED: 409,
   RATE_LIMITED: 429,
+  PAYLOAD_TOO_LARGE: 413,
 };
 
-function sendJson(response, status, body) {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+const PROTECTED_PAGES = new Map([
+  ['/organizer.html', ['organizer']],
+  ['/organizer', ['organizer']],
+  ['/checkin.html', ['staff', 'organizer']],
+  ['/checkin', ['staff', 'organizer']],
+]);
+
+function sendJson(response, status, body, headers = {}) {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers });
   response.end(JSON.stringify(body));
+}
+
+function sendPageAccessError(response, status, title, message) {
+  response.writeHead(status, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+  });
+  response.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} | Group 47</title><link rel="stylesheet" href="/css/styles.css"></head><body><main class="page-shell"><section class="panel" style="margin:12vh auto;max-width:620px;padding:32px"><p class="eyebrow">Group 47 protected workspace</p><h1>${title}</h1><p>${message}</p><a class="button button--primary" href="/login.html">Log in</a><a class="button button--text" href="/">Return home</a></section></main></body></html>`);
+}
+
+async function protectedPageFailure(request, pathname, authService) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname).toLowerCase();
+  } catch {
+    return null;
+  }
+  const allowedRoles = PROTECTED_PAGES.get(decodedPath);
+  if (!allowedRoles) return null;
+  const token = sessionTokenFromRequest(request);
+  if (!token) return { status: 401, title: 'Sign in required', message: 'Sign in with an account that has access to this workspace.' };
+  let claims;
+  try {
+    claims = verifyToken(token);
+  } catch {
+    return { status: 401, title: 'Sign in required', message: 'Your session is invalid or has expired. Sign in again to continue.' };
+  }
+  let user;
+  try {
+    user = await authService?.getMe(claims.sub);
+  } catch {
+    return { status: 401, title: 'Sign in required', message: 'Your account is no longer available. Sign in again to continue.' };
+  }
+  if (!user || user.role !== claims.role) {
+    return { status: 401, title: 'Sign in required', message: 'Your session is no longer valid. Sign in again to continue.' };
+  }
+  if (!allowedRoles.includes(user.role)) {
+    return { status: 403, title: 'Access denied', message: 'Your account role does not have access to this workspace.' };
+  }
+  return null;
 }
 
 function sendError(response, status, code, message, details = {}) {
@@ -64,7 +117,12 @@ async function readJsonBody(request) {
   if (contentType !== 'application/json') return undefined;
 
   let text = '';
-  for await (const chunk of request) text += chunk;
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 3 * 1024 * 1024) throw new DomainError('PAYLOAD_TOO_LARGE', 'Request body must be 3 MB or smaller');
+    text += chunk;
+  }
   if (!text) return undefined;
 
   try {
@@ -74,7 +132,7 @@ async function readJsonBody(request) {
   }
 }
 
-async function servePublicFile(response, pathname, publicDirectory, method) {
+async function servePublicFile(response, pathname, publicDirectory, method, { noStore = false } = {}) {
   let decodedPath;
   try {
     decodedPath = decodeURIComponent(pathname);
@@ -113,6 +171,7 @@ async function servePublicFile(response, pathname, publicDirectory, method) {
     response.writeHead(200, {
       'content-length': fileStats.size,
       'content-type': CONTENT_TYPES[extname(realFile).toLowerCase()] ?? 'application/octet-stream',
+      ...(noStore ? { 'cache-control': 'no-store' } : {}),
     });
     if (method === 'HEAD') {
       response.end();
@@ -133,7 +192,7 @@ async function servePublicFile(response, pathname, publicDirectory, method) {
   }
 }
 
-export function createAppServer({ router = new Router(), publicDirectory = DEFAULT_PUBLIC_DIRECTORY } = {}) {
+export function createAppServer({ router = new Router(), publicDirectory = DEFAULT_PUBLIC_DIRECTORY, authService } = {}) {
   if (!router.match('GET', '/health')) {
     router.get('/health', () => ({ status: 200, body: { status: 'ok' } }));
   }
@@ -148,11 +207,18 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
       if (route) {
         const query = Object.fromEntries(url.searchParams);
         const result = await route.handler({ request, params: route.params, query, body });
-        sendJson(response, result?.status ?? 200, result?.body ?? result ?? null);
+        sendJson(response, result?.status ?? 200, result?.body ?? result ?? null, result?.headers);
       } else if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
         sendError(response, 404, 'NOT_FOUND', 'API route not found');
       } else if (request.method === 'GET' || request.method === 'HEAD') {
-        await servePublicFile(response, url.pathname, publicDirectory, request.method);
+        const failure = await protectedPageFailure(request, url.pathname, authService);
+        if (failure) {
+          sendPageAccessError(response, failure.status, failure.title, failure.message);
+          return;
+        }
+        let noStore = false;
+        try { noStore = PROTECTED_PAGES.has(decodeURIComponent(url.pathname).toLowerCase()); } catch {}
+        await servePublicFile(response, url.pathname, publicDirectory, request.method, { noStore });
       } else {
         sendError(response, 404, 'NOT_FOUND', 'Route not found');
       }

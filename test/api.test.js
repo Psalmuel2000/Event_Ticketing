@@ -26,6 +26,16 @@ function tokenFor(user) {
 
 const REPOSITORIES = { memory: createMemoryRepository, sqlite: createSqliteRepository };
 
+async function seedTestUsers(repository) {
+  for (const [id, role] of [
+    [ORGANIZER, 'organizer'], [OTHER_ORGANIZER, 'organizer'], [ADA, 'attendee'],
+    [BAYO, 'attendee'], ['charlie', 'attendee'], ['staff-1', 'staff'],
+  ]) {
+    await repository.insertUser({ id, email: `${id}@example.test`, role, passwordHash: 'test-only-password-hash' });
+  }
+  return repository;
+}
+
 for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
   describe(`REST API (${name} repository)`, () => {
     let server;
@@ -38,7 +48,8 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       if (server) await new Promise((resolve) => server.close(resolve));
       gateway = createMockPaymentGateway();
       clock = createClock('2026-12-01T00:00:00.000Z');
-      server = createTicketingServer({ repository: makeRepository(), paymentGateway: gateway, clock });
+      const repository = await seedTestUsers(makeRepository());
+      server = createTicketingServer({ repository, paymentGateway: gateway, clock });
       await new Promise((resolve, reject) => {
         server.once('error', reject);
         server.listen(0, '127.0.0.1', resolve);
@@ -246,6 +257,17 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.deepEqual(titles(await call('GET', '/api/events?city=lagos&sort=date')), ['Lagos Art Fair', 'Lagos Tech Meetup']);
       });
 
+      it('stores event description and category and filters by category', async () => {
+        const { event } = await publishedEventWithTier(
+          { priceCents: 250000 },
+          { title: 'Group 47 Live', category: 'Music', description: 'A live music night for the community.' },
+        );
+        const detail = await call('GET', `/api/events/${event.id}`);
+        assert.equal(detail.body.category, 'Music');
+        assert.equal(detail.body.description, 'A live music night for the community.');
+        assert.deepEqual(titles(await call('GET', '/api/events?category=music')), ['Group 47 Live']);
+      });
+
       it('filters by maximum price and sorts cheapest first', async () => {
         assert.deepEqual(titles(await call('GET', '/api/events?maxPriceCents=500000&sort=price')), [
           'Abuja Jazz Night',
@@ -360,7 +382,7 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
       it('two pay requests at the same moment still charge only once', async () => {
         const slowGateway = createMockPaymentGateway({ delayMs: 20 });
         await new Promise((resolve) => server.close(resolve));
-        server = createTicketingServer({ repository: makeRepository(), paymentGateway: slowGateway, clock });
+        server = createTicketingServer({ repository: await seedTestUsers(makeRepository()), paymentGateway: slowGateway, clock });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         baseUrl = `http://127.0.0.1:${server.address().port}`;
 
@@ -491,5 +513,44 @@ for (const [name, makeRepository] of Object.entries(REPOSITORIES)) {
         assert.equal(gateway.chargeCount, 0);
       });
     });
+
+    describe('Organizer dashboard', () => {
+      it('shows real booking, revenue and inventory data scoped to the organizer', async () => {
+        const { event, tier } = await publishedEventWithTier({ priceCents: 100000, capacity: 4 });
+        const booking = await book(ADA, tier.id, 2);
+        assert.equal(booking.status, 201);
+        await pay(ADA, booking.body.reference);
+
+        const result = await call('GET', '/api/organizer/overview', { user: ORGANIZER });
+        assert.equal(result.status, 200);
+        assert.deepEqual(result.body.overview, {
+          totalEvents: 1,
+          publishedEvents: 1,
+          totalBookings: 1,
+          revenueCents: 200000,
+          seatsAvailable: 2,
+          recentBookings: [{
+            reference: booking.body.reference,
+            eventId: event.id,
+            eventTitle: event.title,
+            tierName: tier.name,
+            attendeeName: '',
+            quantity: 2,
+            amountCents: 200000,
+            status: 'paid',
+            createdAt: booking.body.createdAt,
+          }],
+        });
+
+        const other = await call('GET', '/api/organizer/overview', { user: OTHER_ORGANIZER });
+        assert.equal(other.status, 200);
+        assert.equal(other.body.overview.totalEvents, 0);
+        assert.equal(other.body.overview.totalBookings, 0);
+        assert.equal(other.body.overview.revenueCents, 0);
+        assert.deepEqual(other.body.overview.recentBookings, []);
+        assertError(await call('GET', '/api/organizer/overview', { user: ADA }), 403, 'FORBIDDEN');
+      });
+    });
+
   });
 }

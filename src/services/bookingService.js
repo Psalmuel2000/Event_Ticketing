@@ -16,6 +16,14 @@ function toPublicBooking(booking) {
   return visible;
 }
 
+function ticketCodeFor(ticket) {
+  return signTicketToken({
+    ticketId: ticket.ticketId,
+    reference: ticket.bookingReference,
+    eventId: ticket.eventId,
+  }, { now: Math.floor(Date.parse(ticket.issuedAt) / 1000) });
+}
+
 export function createBookingService({
   repository,
   paymentGateway,
@@ -56,7 +64,28 @@ export function createBookingService({
   return {
     async listBookings(actorId) {
       const userId = requireActor(actorId);
-      return (await repository.listBookingsByUser(userId)).map(toPublicBooking);
+      const bookings = await repository.listBookingsByUser(userId);
+      return Promise.all(bookings.map(async (booking) => {
+        const [event, tier] = await Promise.all([
+          repository.findEvent(booking.eventId),
+          repository.findTier(booking.tierId),
+        ]);
+        return {
+          ...toPublicBooking(booking),
+          ...(event ? {
+            event: {
+              id: event.id,
+              title: event.title,
+              category: event.category ?? 'Community',
+              description: event.description ?? '',
+              city: event.city,
+              venue: event.venue,
+              startsAt: event.startsAt,
+            },
+          } : {}),
+          ...(tier ? { tier: { id: tier.id, name: tier.name, priceCents: tier.priceCents } } : {}),
+        };
+      }));
     },
 
     async book(actorId, input) {
@@ -66,10 +95,10 @@ export function createBookingService({
       }
       const { tierId, quantity } = input;
       requireText(tierId, 'tierId');
-      requireQuantity(quantity);
 
       const tier = await repository.findTier(tierId);
       if (!tier) throw new DomainError('NOT_FOUND', 'Ticket tier not found');
+      requireQuantity(quantity, tier.maxPerBooking ?? 10);
       const event = await repository.findEvent(tier.eventId);
       if (!event || event.status !== 'published') {
         throw new DomainError('INVALID_STATE', 'This event is not open for booking');
@@ -104,14 +133,49 @@ export function createBookingService({
       return toPublicBooking(await getOwnBooking(requireActor(actorId), reference));
     },
 
-    async getTicketToken(actorId, reference) {
+    async getTicketToken(actorId, reference, ticketId) {
       const booking = await getOwnBooking(requireActor(actorId), reference);
-      if (booking.status !== 'paid') throw new DomainError('INVALID_STATE', 'Only paid bookings have a ticket code');
-      return {
-        ticketCode: signTicketToken(booking.reference, {
-          now: Math.floor(currentTime().getTime() / 1000),
-        }),
-      };
+      if (!['paid', 'checked_in'].includes(booking.status)) throw new DomainError('INVALID_STATE', 'Only paid bookings have ticket codes');
+      if (typeof ticketId !== 'string' || !ticketId) throw new DomainError('VALIDATION', 'ticketId is required for an individual ticket code');
+      const ticket = await repository.findTicket(ticketId);
+      if (!ticket || ticket.bookingReference !== booking.reference || !['valid', 'checked_in'].includes(ticket.status)) {
+        throw new DomainError('NOT_FOUND', 'Ticket not found');
+      }
+      return { ticketId: ticket.ticketId, ticketCode: ticketCodeFor(ticket) };
+    },
+
+    async listMyTickets(actorId) {
+      const attendeeId = requireActor(actorId);
+      const [tickets, attendee] = await Promise.all([
+        repository.listTicketsByAttendee(attendeeId),
+        repository.findUserById(attendeeId),
+      ]);
+      return Promise.all(tickets.map(async (ticket) => {
+        const [event, tier, booking] = await Promise.all([
+          repository.findEvent(ticket.eventId),
+          repository.findTier(ticket.tierId),
+          repository.findBookingByReference(ticket.bookingReference),
+        ]);
+        const result = {
+          ...ticket,
+          attendeeName: attendee?.name ?? '',
+          event: event ? {
+            id: event.id,
+            title: event.title,
+            startsAt: event.startsAt,
+            venue: event.venue,
+            city: event.city,
+            category: event.category ?? 'Community',
+            bannerUrl: event.bannerUrl ?? '',
+          } : null,
+          tier: tier ? { id: tier.id, name: tier.name, priceCents: tier.priceCents } : null,
+          ...(booking ? { amountCents: booking.amountCents } : {}),
+        };
+        if (['valid', 'checked_in'].includes(ticket.status) && ['paid', 'checked_in'].includes(booking?.status)) {
+          result.ticketCode = ticketCodeFor(ticket);
+        }
+        return result;
+      }));
     },
 
     async cancellationQuote(actorId, reference) {
@@ -146,8 +210,29 @@ export function createBookingService({
         throw new DomainError('PAYMENT_DECLINED', 'The card was declined. Try another card.');
       }
 
-      const paid = { ...booking, status: 'paid', chargeId: charge.chargeId, paidAt: currentTime().toISOString() };
-      const transitioned = await repository.transitionBooking(booking.reference, 'pending', paid);
+      const paidAt = currentTime().toISOString();
+      const paid = { ...booking, status: 'paid', chargeId: charge.chargeId, paidAt };
+      const issuedTickets = Array.from({ length: booking.quantity }, () => ({
+        ticketId: newId(),
+        bookingReference: booking.reference,
+        attendeeId: booking.userId,
+        eventId: booking.eventId,
+        tierId: booking.tierId,
+        status: 'valid',
+        issuedAt: paidAt,
+        checkedInAt: null,
+      }));
+      let transitioned;
+      try {
+        transitioned = await repository.transitionBookingWithTickets(booking.reference, 'pending', paid, issuedTickets);
+      } catch (error) {
+        await paymentGateway.refund({
+          chargeId: charge.chargeId,
+          amountCents: booking.amountCents,
+          idempotencyKey: `${booking.reference}:ticket-issuance-failure`,
+        });
+        throw error;
+      }
       if (transitioned) return toPublicBooking(transitioned);
 
       // A cancellation may have won while the mock gateway was processing.

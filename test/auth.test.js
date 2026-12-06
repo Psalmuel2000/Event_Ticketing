@@ -26,20 +26,31 @@ describe('authentication and authorization', () => {
     if (server) await new Promise((resolve) => server.close(resolve));
   });
 
-  async function request(method, path, { token, body } = {}) {
+  async function request(method, path, { token, cookie, body } = {}) {
     const headers = {};
     if (token) headers.authorization = `Bearer ${token}`;
+    if (cookie) headers.cookie = cookie;
     if (body !== undefined) headers['content-type'] = 'application/json';
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return { status: response.status, body: await response.json() };
+    const text = await response.text();
+    let parsed;
+    try { parsed = JSON.parse(text); } catch { parsed = text; }
+    return { status: response.status, body: parsed, headers: response.headers };
   }
 
   async function signup(email, role = 'attendee', password = 'correct horse battery') {
-    return request('POST', '/api/auth/signup', { body: { email, password, role } });
+    const result = await request('POST', '/api/auth/signup', { body: { email, password } });
+    // Tests provision privileged course accounts directly; signup remains attendee-only.
+    if (result.status === 201 && role !== 'attendee') {
+      await repository.updateUserRole(result.body.user.id, role);
+      const user = { ...result.body.user, role };
+      return { ...result, body: { ...result.body, user, token: signToken({ sub: user.id, role }) } };
+    }
+    return result;
   }
 
   async function createPublishedEvent(organizerToken) {
@@ -68,6 +79,7 @@ describe('authentication and authorization', () => {
       role: 'organizer',
     });
     assert.equal(typeof result.body.token, 'string');
+    assert.match(result.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
     assert.equal('password' in result.body, false);
     assert.equal('passwordHash' in result.body, false);
 
@@ -94,6 +106,32 @@ describe('authentication and authorization', () => {
     assert.equal(duplicate.body.error.code, 'EMAIL_TAKEN');
   });
 
+  it('stores attendee profile details and ignores role escalation attempts at signup', async () => {
+    const result = await request('POST', '/api/auth/signup', {
+      body: {
+        name: 'Ada Okafor',
+        phone: '+234 800 000 0000',
+        email: 'ada-profile@example.com',
+        password: 'correct horse battery',
+        role: 'attendee',
+      },
+    });
+    assert.equal(result.status, 201);
+    assert.equal(result.body.user.name, 'Ada Okafor');
+    assert.equal(result.body.user.phone, '+234 800 000 0000');
+    const me = await request('GET', '/api/auth/me', { token: result.body.token });
+    assert.equal(me.body.user.name, 'Ada Okafor');
+    assert.equal(me.body.user.phone, '+234 800 000 0000');
+
+    for (const role of ['organizer', 'staff', 'unsupported']) {
+      const attemptedSignup = await request('POST', '/api/auth/signup', {
+        body: { email: `public-${role}@example.com`, password: 'correct horse battery', role },
+      });
+      assert.equal(attemptedSignup.status, 201);
+      assert.equal(attemptedSignup.body.user.role, 'attendee', `signup must ignore requested ${role} role`);
+    }
+  });
+
   it('logs in with the correct password', async () => {
     await signup('login@example.com');
     const result = await request('POST', '/api/auth/login', {
@@ -103,6 +141,14 @@ describe('authentication and authorization', () => {
     assert.equal(result.body.user.email, 'login@example.com');
     assert.equal(typeof result.body.token, 'string');
     assert.equal('password' in result.body, false);
+    assert.match(result.headers.get('set-cookie'), /group47_session=/);
+  });
+
+  it('clears the browser session cookie on logout', async () => {
+    const attendee = (await signup('logout@example.com')).body;
+    const result = await request('POST', '/api/auth/logout', { cookie: `group47_session=${attendee.token}` });
+    assert.equal(result.status, 200);
+    assert.match(result.headers.get('set-cookie'), /Max-Age=0/);
   });
 
   it('uses the same INVALID_CREDENTIALS code and message for unknown email and wrong password', async () => {
@@ -149,6 +195,12 @@ describe('authentication and authorization', () => {
     const organizer = (await signup('organizer@example.com', 'organizer')).body;
     const otherOrganizer = (await signup('other-organizer@example.com', 'organizer')).body;
 
+    const portal = await request('GET', '/organizer.html', { cookie: `group47_session=${organizer.token}` });
+    assert.equal(portal.status, 200);
+    assert.equal(portal.headers.get('cache-control'), 'no-store');
+    const organizerCheckin = await request('GET', '/checkin.html', { cookie: `group47_session=${organizer.token}` });
+    assert.equal(organizerCheckin.status, 200);
+
     const wrongRole = await request('POST', '/api/events', {
       token: attendee.token,
       body: { title: 'Not allowed', city: 'Lagos', startsAt: '2027-02-01' },
@@ -160,6 +212,99 @@ describe('authentication and authorization', () => {
     const attempt = await request('POST', `/api/events/${event.id}/unpublish`, { token: otherOrganizer.token });
     assert.equal(attempt.status, 403);
     assert.equal(attempt.body.error.code, 'FORBIDDEN');
+  });
+
+  describe('three-role separation', () => {
+    async function provision(id, email, role) {
+      return repository.insertUser({ id, email, role, passwordHash: 'test-only-password-hash' });
+    }
+
+    it('blocks an attendee from the Organizer Portal with HTTP 403', async () => {
+      const attendee = (await signup('portal-attendee@example.com')).body;
+      const page = await request('GET', '/organizer.html', { cookie: `group47_session=${attendee.token}` });
+      assert.equal(page.status, 403);
+      assert.match(page.body, /Access denied/);
+      const checkinPage = await request('GET', '/checkin.html', { cookie: `group47_session=${attendee.token}` });
+      assert.equal(checkinPage.status, 403);
+    });
+
+    it('lets staff access check-in while blocking organizer event management', async () => {
+      await provision('portal-staff', 'portal-staff@example.com', 'staff');
+      const token = signToken({ sub: 'portal-staff', role: 'staff' });
+      assert.equal((await request('GET', '/checkin.html', { cookie: `group47_session=${token}` })).status, 200);
+      assert.equal((await request('GET', '/organizer.html', { cookie: `group47_session=${token}` })).status, 403);
+    });
+
+    it('blocks attendee event creation through the API', async () => {
+      const attendee = (await signup('create-attendee@example.com')).body;
+      const result = await request('POST', '/api/events', {
+        token: attendee.token,
+        body: { title: 'Unauthorized event', city: 'Lagos', startsAt: '2027-02-01T17:00:00Z' },
+      });
+      assert.equal(result.status, 403);
+      assert.equal(result.body.error.code, 'FORBIDDEN');
+    });
+
+    it('blocks an attendee from editing an existing event', async () => {
+      const attendee = (await signup('edit-attendee@example.com')).body;
+      const organizer = (await signup('edit-organizer@example.com', 'organizer')).body;
+      const { event } = await createPublishedEvent(organizer.token);
+      const result = await request('PATCH', `/api/events/${event.id}`, {
+        token: attendee.token,
+        body: { title: 'Changed by attendee' },
+      });
+      assert.equal(result.status, 403);
+      assert.equal(result.body.error.code, 'FORBIDDEN');
+    });
+
+    it("prevents an organizer from editing another organizer's event", async () => {
+      const owner = (await signup('owner@example.com', 'organizer')).body;
+      const other = (await signup('other@example.com', 'organizer')).body;
+      const { event } = await createPublishedEvent(owner.token);
+      const result = await request('PATCH', `/api/events/${event.id}`, {
+        token: other.token,
+        body: { title: 'Changed by another organizer' },
+      });
+      assert.equal(result.status, 403);
+      assert.equal(result.body.error.code, 'FORBIDDEN');
+    });
+
+    it('keeps staff separate from organizer functions', async () => {
+      await provision('staff-role-test', 'staff-role-test@example.com', 'staff');
+      const token = signToken({ sub: 'staff-role-test', role: 'staff' });
+      const result = await request('POST', '/api/events', {
+        token,
+        body: { title: 'Staff event', city: 'Lagos', startsAt: '2027-02-01T17:00:00Z' },
+      });
+      assert.equal(result.status, 403);
+      assert.equal(result.body.error.code, 'FORBIDDEN');
+      const removedRoleEndpoint = await request('GET', '/api/admin/users', { token });
+      assert.equal(removedRoleEndpoint.status, 404);
+    });
+
+    it('does not accept or serve an administrator role or dashboard', async () => {
+      assert.throws(() => signToken({ sub: 'removed-role', role: 'admin' }), /supported role/);
+      const page = await request('GET', '/admin.html');
+      const endpoint = await request('GET', '/api/admin/events');
+      assert.equal(page.status, 404);
+      assert.equal(endpoint.status, 404);
+    });
+
+    it('requires authentication for the portal and organizer API', async () => {
+      const page = await request('GET', '/organizer.html');
+      const endpoint = await request('GET', '/api/events/mine');
+      assert.equal(page.status, 401);
+      assert.match(page.body, /Sign in required/);
+      assert.equal(endpoint.status, 401);
+      assert.equal(endpoint.body.error.code, 'UNAUTHENTICATED');
+    });
+
+    it('invalidates a protected page session after the user role changes', async () => {
+      const organizer = (await signup('role-change@example.com', 'organizer')).body;
+      await repository.updateUserRole(organizer.user.id, 'attendee');
+      const page = await request('GET', '/organizer.html', { cookie: `group47_session=${organizer.token}` });
+      assert.equal(page.status, 401);
+    });
   });
 
   it('returns NOT_FOUND when one attendee reads another attendee’s booking', async () => {

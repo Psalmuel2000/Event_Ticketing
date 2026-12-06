@@ -8,15 +8,27 @@ process.env.AUTH_TOKEN_SECRET = AUTH_SECRET;
 process.env.TICKET_TOKEN_SECRET = TICKET_SECRET;
 
 describe('ticket token', () => {
-  it('signs only the booking reference and issued-at time', () => {
-    const ticketCode = signTicketToken('A4WMMBBT', { now: 1_800_000_000 });
+  it('signs the individual ticket ID, booking reference, event ID and issued-at time only', () => {
+    const payload = { ticketId: '99f0f7af-98c9-4a13-a492-6c24b2c62664', reference: 'A4WMMBBT', eventId: 'event-1' };
+    const ticketCode = signTicketToken(payload, { now: 1_800_000_000 });
     const claims = verifyTicketToken(ticketCode, { now: 1_800_000_001 });
-    assert.deepEqual(claims, { reference: 'A4WMMBBT', iat: 1_800_000_000 });
-    assert.deepEqual(Object.keys(claims).sort(), ['iat', 'reference']);
+    assert.deepEqual(claims, { ...payload, iat: 1_800_000_000 });
+    assert.deepEqual(Object.keys(claims).sort(), ['eventId', 'iat', 'reference', 'ticketId']);
+    assert.doesNotMatch(ticketCode, /attendee|email|phone/i);
+  });
+
+  it('rejects an ordinary booking reference and malformed ticket claims', () => {
+    assert.throws(() => verifyTicketToken('A4WMMBBT'));
+    assert.throws(() => signTicketToken({ ticketId: 'A4WMMBBT', reference: 'A4WMMBBT', eventId: 'event-1' }));
+    assert.throws(() => signTicketToken({ ticketId: '99f0f7af-98c9-4a13-a492-6c24b2c62664', reference: 'A4WMMBBT', eventId: '' }));
   });
 
   it('rejects a forged or edited ticket code', () => {
-    const ticketCode = signTicketToken('A4WMMBBT');
+    const ticketCode = signTicketToken({
+      ticketId: '99f0f7af-98c9-4a13-a492-6c24b2c62664',
+      reference: 'A4WMMBBT',
+      eventId: 'event-1',
+    });
     const last = ticketCode.at(-1);
     const forged = `${ticketCode.slice(0, -1)}${last === 'A' ? 'B' : 'A'}`;
     assert.throws(() => verifyTicketToken(forged));
@@ -35,7 +47,11 @@ describe('ticket token', () => {
   });
 
   it('rejects an issued-at time far in the future', () => {
-    const ticketCode = signTicketToken('A4WMMBBT', { now: 1000 });
+    const ticketCode = signTicketToken({
+      ticketId: '99f0f7af-98c9-4a13-a492-6c24b2c62664',
+      reference: 'A4WMMBBT',
+      eventId: 'event-1',
+    }, { now: 1000 });
     assert.throws(() => verifyTicketToken(ticketCode, { now: 100 }));
   });
 });

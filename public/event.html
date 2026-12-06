@@ -1,24 +1,18 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Event | Event Ticketing</title>
-    <link rel="stylesheet" href="/css/styles.css">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2e347f" />
+    <title>Event details | Group 47</title>
+    <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav aria-label="Account and navigation">
-        <a href="/">All events</a>
-        <a href="/login" data-session-control>Sign in / Create account</a>
-        <a href="/tickets">My tickets</a>
-        <a href="/organizer">Organizer dashboard</a>
-      </nav>
-    </header>
-    <main id="page">
-      <p role="status" class="status">Loading…</p>
+    <header class="site-header" id="site-header"></header>
+    <main id="page" class="page-shell page-shell--event">
+      <p role="status" class="status">Loading event details…</p>
     </main>
+    <footer class="site-footer" data-site-footer></footer>
     <script type="module" src="/js/pages/event.js"></script>
     <script type="module" src="/js/navigation.js"></script>
   </body>

@@ -3,36 +3,34 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Staff check-in | Event Ticketing</title>
+    <meta name="theme-color" content="#2e347f" />
+    <title>Ticket check-in | Group 47</title>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav aria-label="Main navigation">
-        <a href="/">All events</a>
-        <a href="/checkin">Staff check-in</a>
-        <a href="/login" data-session-control>Sign in</a>
-      </nav>
-    </header>
-    <main>
-      <h1>Staff check-in</h1>
-      <p id="status" class="status" role="status" aria-live="polite">Checking your staff access…</p>
-      <section class="panel">
-        <p>Enter the event ID and paste the ticket code from the attendee’s ticket.</p>
-        <form id="checkin-form" class="stacked-form">
-          <div class="field">
-            <label for="event-id">Event ID</label>
-            <input id="event-id" name="eventId" autocomplete="off" required />
-          </div>
-          <div class="field">
-            <label for="ticket-code">Ticket code</label>
-            <textarea id="ticket-code" name="ticketCode" rows="4" autocomplete="off" required></textarea>
-          </div>
-          <button class="primary" type="submit">Check in ticket</button>
-        </form>
+    <header class="site-header" id="site-header"></header>
+    <main class="page-shell checkin-shell">
+      <section class="checkin-heading"><div><p class="eyebrow">Group 47 event crew</p><h1>Ticket check-in</h1><p>Scan the QR code, paste its signed code, or enter the Ticket ID to verify admission.</p></div><div class="checkin-heading__badge"><span aria-hidden="true">▣</span><strong>Event check-in</strong><small>Server-verified entry</small></div></section>
+      <p id="status" class="status" role="status" aria-live="polite">Checking your event check-in access…</p>
+      <section class="checkin-layout">
+        <div class="checkin-panel panel">
+          <div class="checkin-panel__heading"><span class="checkin-step">01</span><div><h2>Verify a ticket</h2><p>Choose the event, then scan the guest’s QR code or enter the Ticket ID printed on their ticket.</p></div></div>
+          <form id="checkin-form" class="stacked-form" hidden>
+            <div class="field"><label for="event-id">Event</label><select id="event-id" name="eventId" required><option value="">Choose an event</option></select><small class="field-hint">Only events you own or are assigned to are listed. Match the Event ID against the attendee ticket.</small><small id="selected-event-id" class="event-id-value">Event ID: choose an event</small><button id="refresh-events" type="button" class="button button--text button--small">Refresh assigned events</button></div>
+            <div class="scan-box">
+              <div class="scan-box__heading"><div><h3>Scan QR code</h3><p>Use the camera on this device when available.</p></div><button id="camera-toggle" type="button" class="button button--secondary button--small" hidden>Start camera</button></div>
+              <video id="scan-video" class="scan-video" autoplay playsinline muted hidden aria-label="Camera preview for scanning an event ticket"></video>
+              <p id="camera-status" class="field-hint" role="status"></p>
+            </div>
+            <div class="field"><label for="ticket-code">Or enter a signed code or Ticket ID</label><textarea id="ticket-code" name="ticketCode" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" required placeholder="Paste the signed QR code or enter the Ticket ID shown on the attendee ticket"></textarea><small class="field-hint">Enter the Ticket ID exactly as shown on the attendee’s digital ticket. Booking references and Event IDs are not Ticket IDs.</small></div>
+            <button class="button button--primary button--wide" type="submit">Verify ticket <span aria-hidden="true">→</span></button>
+          </form>
+        </div>
+        <aside id="checkin-result" class="checkin-result" aria-live="polite"><span class="checkin-result__placeholder" aria-hidden="true">✓</span><p class="eyebrow">Admission result</p><h2>Ready when you are.</h2><p>Ticket details and the admission result will appear here after verification.</p></aside>
       </section>
+      <p class="checkin-security-note"><span aria-hidden="true">◆</span> The server checks signed QR codes or looks up the exact Ticket ID, then verifies the paid booking and ticket status. A ticket can only be admitted once.</p>
     </main>
+    <footer class="site-footer" data-site-footer></footer>
     <script type="module" src="/js/pages/checkin.js"></script>
     <script type="module" src="/js/navigation.js"></script>
   </body>

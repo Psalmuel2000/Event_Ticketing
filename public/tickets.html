@@ -3,27 +3,18 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My tickets | Event Ticketing</title>
+    <meta name="theme-color" content="#2e347f" />
+    <title>Digital tickets | Group 47</title>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
-  <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav aria-label="Main navigation">
-        <a href="/">All events</a>
-        <a href="/login" data-session-control>Sign in</a>
-        <a href="/organizer">Organizer dashboard</a>
-      </nav>
-    </header>
-    <main>
-      <h1>My tickets</h1>
-      <p id="status" class="status" role="status" aria-live="polite">Loading your tickets…</p>
-      <ul id="bookings" class="booking-list"></ul>
-      <section class="panel" aria-labelledby="waitlist-heading">
-        <h2 id="waitlist-heading">My waitlist offers</h2>
-        <ul id="waitlist" class="booking-list"></ul>
-      </section>
+  <body class="ticket-page">
+    <header class="site-header" id="site-header"></header>
+    <main class="page-shell tickets-shell">
+      <div class="page-title-row"><div><p class="eyebrow">Your pass, ready when you are</p><h1>My digital tickets</h1><p id="status" class="status" role="status" aria-live="polite">Loading your tickets…</p></div><a class="button button--secondary no-print" href="/my-bookings.html">← My bookings</a></div>
+      <div id="ticket-list" class="ticket-list"></div>
+      <section class="dashboard-section no-print" aria-labelledby="pending-heading"><div class="section-heading"><div><p class="eyebrow">Finish checking out</p><h2 id="pending-heading">Pending payments</h2></div></div><ul id="pending-list" class="pending-list"></ul></section>
     </main>
+    <footer class="site-footer no-print" data-site-footer></footer>
     <script src="/js/qr.js"></script>
     <script type="module" src="/js/pages/tickets.js"></script>
     <script type="module" src="/js/navigation.js"></script>

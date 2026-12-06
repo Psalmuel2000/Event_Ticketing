@@ -3,13 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Event Ticketing API docs</title>
+    <meta name="theme-color" content="#2e347f" />
+    <title>API documentation | Group 47</title>
+    <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
-    <div id="app"></div>
-    <!-- Scalar renders /openapi.json as interactive docs. It runs in the browser
-         only; the project itself still has no outside packages. -->
+    <header class="site-header" id="site-header"></header>
+    <main class="page-shell docs-shell">
+      <section class="page-intro page-intro--compact"><p class="eyebrow">For builders</p><h1>Group 47 API docs</h1><p>Explore the live API contract for events, bookings, payments and staff check-in.</p></section>
+      <div id="app" class="api-reference"></div>
+    </main>
+    <footer class="site-footer" data-site-footer></footer>
     <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.72.4/dist/browser/standalone.js"></script>
     <script type="module" src="/js/pages/docs.js"></script>
+    <script type="module" src="/js/navigation.js"></script>
   </body>
 </html>

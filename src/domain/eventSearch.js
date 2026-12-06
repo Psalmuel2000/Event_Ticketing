@@ -16,6 +16,10 @@ export function summarizeEvent(event, tiers) {
     tierCount: tiers.length,
     minPriceCents: tiers.length ? Math.min(...tiers.map((t) => t.priceCents)) : null,
     seatsLeft: tiers.reduce((total, t) => total + (t.capacity - t.sold), 0),
+    ...(event.description ? { description: event.description } : {}),
+    ...(event.category ? { category: event.category } : {}),
+    ...(event.bannerUrl ? { bannerUrl: event.bannerUrl } : {}),
+    ...(event.createdAt ? { createdAt: event.createdAt } : {}),
   };
 }
 
@@ -27,9 +31,10 @@ function parseDate(value, field, { endOfDay = false } = {}) {
   return endOfDay && isDateOnly ? time + 24 * 60 * 60 * 1000 - 1 : time;
 }
 
-export function filterEvents(summaries, { q, city, from, to, maxPriceCents, onlyAvailable } = {}) {
+export function filterEvents(summaries, { q, city, category, from, to, maxPriceCents, onlyAvailable } = {}) {
   const text = q?.trim().toLowerCase();
   const wantedCity = city?.trim().toLowerCase();
+  const wantedCategory = category?.trim().toLowerCase();
   const fromTime = from ? parseDate(from, 'from') : undefined;
   const toTime = to ? parseDate(to, 'to', { endOfDay: true }) : undefined;
 
@@ -38,8 +43,9 @@ export function filterEvents(summaries, { q, city, from, to, maxPriceCents, only
   }
 
   return summaries.filter((event) => {
-    if (text && !`${event.title} ${event.venue}`.toLowerCase().includes(text)) return false;
+    if (text && !`${event.title} ${event.venue} ${event.description ?? ''} ${event.category ?? ''}`.toLowerCase().includes(text)) return false;
     if (wantedCity && event.city.toLowerCase() !== wantedCity) return false;
+    if (wantedCategory && String(event.category ?? 'Community').toLowerCase() !== wantedCategory) return false;
 
     const startsAt = new Date(event.startsAt).getTime();
     if (fromTime !== undefined && startsAt < fromTime) return false;
@@ -62,6 +68,7 @@ const byTitleThenId = (a, b) =>
 const SORTERS = {
   // ISO date strings sort correctly as plain text.
   date: (a, b) => compareText(a.startsAt, b.startsAt) || byTitleThenId(a, b),
+  newest: (a, b) => compareText(b.createdAt ?? '', a.createdAt ?? '') || byTitleThenId(a, b),
   // Events with no tiers have no price: put them last.
   price: (a, b) => {
     const priceA = a.minPriceCents ?? Infinity;

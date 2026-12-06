@@ -35,7 +35,7 @@ export function createTicketingServer({
   const router = registerApiRoutes(new Router(), {
     authService, eventService, bookingService, waitlistService, checkinService, rateLimits,
   });
-  const server = createAppServer({ router });
+  const server = createAppServer({ router, authService });
   server.runMaintenance = () => maintenance.run();
   return server;
 }
@@ -53,7 +53,7 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   server.on('close', () => clearInterval(maintenanceTimer));
   server.on('close', () => repository.close());
   server.listen(port, () => {
-    console.log(`Event ticketing server listening on port ${port}`);
+    console.log(`DSA 2.0 Group 47 Event Ticketing listening on port ${port}`);
     console.log(`Data is stored in ${databasePath}`);
   });
 

@@ -53,9 +53,9 @@ export function createWaitlistService({
         throw new DomainError('VALIDATION', 'Request body must be a JSON object');
       }
       const tierId = requireText(input.tierId, 'tierId');
-      const quantity = requireQuantity(input.quantity);
       const tier = await repository.findTier(tierId);
       if (!tier) throw new DomainError('NOT_FOUND', 'Ticket tier not found');
+      const quantity = requireQuantity(input.quantity, tier.maxPerBooking ?? 10);
       const event = await repository.findEvent(tier.eventId);
       if (!event || event.status !== 'published') throw new DomainError('NOT_FOUND', 'Ticket tier not found');
       if (tier.sold < tier.capacity) throw new DomainError('NOT_SOLD_OUT', 'Join the waitlist when this tier is sold out');
@@ -83,7 +83,16 @@ export function createWaitlistService({
     async listMine(actorId) {
       const userId = requireActor(actorId);
       await expireDueOffers();
-      return (await repository.listWaitlistEntriesByUser(userId)).map(publicEntry);
+      const entries = await repository.listWaitlistEntriesByUser(userId);
+      return Promise.all(entries.map(async (entry) => {
+        const tier = await repository.findTier(entry.tierId);
+        const event = tier ? await repository.findEvent(tier.eventId) : undefined;
+        return {
+          ...publicEntry(entry),
+          ...(tier ? { tierName: tier.name } : {}),
+          ...(event ? { eventTitle: event.title, eventId: event.id, startsAt: event.startsAt } : {}),
+        };
+      }));
     },
 
     async accept(actorId, entryId) {

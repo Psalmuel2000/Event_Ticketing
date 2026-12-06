@@ -1,6 +1,4 @@
-// Small helpers for building the page. All data goes in as text, never as HTML.
-
-// el('button', { class: 'primary', text: 'Book', onclick: fn }, [child, 'text'])
+// Shared, text-safe browser UI helpers for Group 47.
 export function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
@@ -11,8 +9,7 @@ export function el(tag, props = {}, children = []) {
     else if (value === true) node.setAttribute(key, '');
     else node.setAttribute(key, String(value));
   }
-  const list = [].concat(children).filter((child) => child !== null && child !== undefined && child !== false);
-  node.append(...list);
+  node.append(...[].concat(children).filter((child) => child !== null && child !== undefined && child !== false));
   return node;
 }
 
@@ -20,23 +17,104 @@ export function clear(node) {
   node.replaceChildren();
 }
 
-// The only place money is formatted. Amounts are whole cents: 250000 -> ₦2,500
 export function formatMoney(cents) {
-  const naira = cents / 100;
-  return '₦' + naira.toLocaleString('en-NG', {
+  if (!Number.isFinite(cents)) return 'Price unavailable';
+  return `₦${(cents / 100).toLocaleString('en-NG', {
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
-  });
+  })}`;
 }
 
 export function formatDate(iso) {
-  return new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Date to be announced';
+  return date.toLocaleString('en-NG', {
+    timeZone: 'Africa/Lagos',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
-// 600 seconds -> "10:00"
+export function dateParts(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { month: 'TBA', day: '—' };
+  const parts = new Intl.DateTimeFormat('en-NG', {
+    timeZone: 'Africa/Lagos', month: 'short', day: '2-digit',
+  }).formatToParts(date);
+  return {
+    month: parts.find((part) => part.type === 'month')?.value?.toUpperCase() ?? 'TBA',
+    day: parts.find((part) => part.type === 'day')?.value ?? '—',
+  };
+}
+
 export function formatCountdown(totalSeconds) {
   const safe = Math.max(0, totalSeconds);
-  const minutes = String(Math.floor(safe / 60)).padStart(2, '0');
-  const seconds = String(safe % 60).padStart(2, '0');
-  return `${minutes}:${seconds}`;
+  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+}
+
+export function artworkFor(category = '') {
+  const value = String(category).toLowerCase();
+  if (value.includes('music') || value.includes('concert') || value.includes('nightlife')) return '/images/event-music.svg';
+  if (value.includes('tech') || value.includes('science') || value.includes('education')) return '/images/event-tech.svg';
+  if (value.includes('art') || value.includes('culture') || value.includes('film')) return '/images/event-culture.svg';
+  if (value.includes('business') || value.includes('network')) return '/images/event-business.svg';
+  if (value.includes('food') || value.includes('drink')) return '/images/event-food.svg';
+  if (value.includes('sport') || value.includes('fitness')) return '/images/event-sport.svg';
+  return '/images/event-community.svg';
+}
+
+export function eventCard(event, { featured = false } = {}) {
+  const href = `/event.html?id=${encodeURIComponent(event.id)}`;
+  const image = el('img', {
+    src: event.bannerUrl || artworkFor(event.category),
+    alt: `${event.category || 'Community'} event artwork`,
+    loading: 'lazy',
+    width: 720,
+    height: 440,
+  });
+  const media = el('a', { class: 'event-card__media', href, 'aria-label': `View ${event.title}` }, [
+    image,
+    el('span', { class: 'event-card__category', text: event.category || 'Community' }),
+    featured ? el('span', { class: 'event-card__featured', text: 'Featured' }) : null,
+  ]);
+  const date = dateParts(event.startsAt);
+  const dateBadge = el('div', { class: 'event-card__date', 'aria-label': formatDate(event.startsAt) }, [
+    el('span', { text: date.month }),
+    el('strong', { text: date.day }),
+  ]);
+  const eventDate = el('div', { class: 'event-card__date-row' }, [
+    dateBadge,
+    el('div', {}, [
+      el('h3', {}, [el('a', { href, text: event.title })]),
+      el('p', { class: 'event-card__place', text: `${event.venue || event.city} · ${event.city}` }),
+    ]),
+  ]);
+  const footer = el('div', { class: 'event-card__footer' }, [
+    el('div', {}, [
+      el('span', { class: 'eyebrow', text: 'Tickets from' }),
+      el('strong', { class: 'event-card__price', text: formatMoney(event.minPriceCents) }),
+    ]),
+    el('span', {
+      class: event.seatsLeft > 0 ? 'seat-note' : 'seat-note seat-note--sold',
+      text: event.seatsLeft > 0 ? `${event.seatsLeft.toLocaleString()} available` : 'Sold out',
+    }),
+  ]);
+  return el('li', { class: 'event-card' }, [
+    media,
+    el('div', { class: 'event-card__content' }, [eventDate, footer]),
+    el('a', { href, class: 'event-card__book', text: 'Book now', 'aria-label': `Book tickets for ${event.title}` }),
+  ]);
+}
+
+export function emptyState({ title, message, href = '/events.html', action = 'Browse events' }) {
+  return el('section', { class: 'empty-state' }, [
+    el('span', { class: 'empty-state__icon', text: '✦', 'aria-hidden': 'true' }),
+    el('h2', { text: title }),
+    el('p', { text: message }),
+    el('a', { class: 'button button--primary', href, text: action }),
+  ]);
 }

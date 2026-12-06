@@ -14,7 +14,11 @@ describe('vendored QR encoder', () => {
     runInNewContext(encoderSource, scope);
 
     const qr = scope.qrcode(0, 'M');
-    qr.addData(signTicketToken('A4WMMBBT'));
+    qr.addData(signTicketToken({
+      ticketId: '99f0f7af-98c9-4a13-a492-6c24b2c62664',
+      reference: 'A4WMMBBT',
+      eventId: 'event-1',
+    }));
     qr.make();
     const dataUrl = qr.createDataURL(5, 4);
 

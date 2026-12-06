@@ -3,60 +3,61 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sign in or create account | Event Ticketing</title>
+    <meta name="theme-color" content="#2e347f" />
+    <title>Log in | Group 47</title>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
-  <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav aria-label="Main navigation">
-        <a href="/">All events</a>
-        <a href="/tickets">My tickets</a>
-        <a href="/organizer">Organizer dashboard</a>
-        <a href="/login" data-session-control>Sign in</a>
-      </nav>
-    </header>
-    <main>
-      <h1>Account</h1>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-      <div class="account-grid">
-        <section class="panel">
-          <h2>Sign in</h2>
-          <form id="login-form" class="stacked-form">
-            <div class="field">
-              <label for="login-email">Email</label>
-              <input id="login-email" name="email" type="email" autocomplete="username" required />
+  <body class="account-page">
+    <header class="site-header" id="site-header"></header>
+    <main class="account-layout">
+      <aside class="account-aside account-aside--login">
+        <img src="/images/group47-logo.svg" width="176" height="46" alt="DSA 2.0 Group 47" />
+        <p class="eyebrow">Good to see you again</p>
+        <h1>Your next great memory is waiting.</h1>
+        <p>Pick up where you left off. Your bookings and digital tickets will be ready when you are.</p>
+        <div class="account-aside__ticket" aria-hidden="true"><span>G47 · YOUR PASS</span><strong>Make room<br />for a little<br /><em>magic.</em></strong><span>DISCOVER · BOOK · GO</span></div>
+      </aside>
+      <section class="account-form-panel" aria-labelledby="login-heading">
+        <p class="eyebrow">Welcome back</p>
+        <h2 id="login-heading">Log in to your account</h2>
+        <p class="account-form-panel__copy">Choose your account type, then sign in with your email and password.</p>
+        <p id="status" class="form-message" role="status" aria-live="polite"></p>
+        <form id="login-form" class="stacked-form">
+          <div class="field role-picker-field">
+            <label id="login-role-label" for="login-role-trigger">Login as <span class="required-mark" aria-hidden="true">*</span></label>
+            <div class="role-picker" id="login-role-picker">
+              <button id="login-role-trigger" class="role-picker__trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="login-role-options" aria-labelledby="login-role-label login-role-value" aria-describedby="login-role-hint" aria-required="true">
+                <span class="role-picker__selected-icon" id="login-role-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 11.5v5M12 7.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </span>
+                <span class="role-picker__selected-copy"><strong id="login-role-value">Choose your role</strong><small id="login-role-description">Select the role assigned to your account</small></span>
+                <svg class="role-picker__chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div class="role-picker__options" id="login-role-options" role="listbox" aria-labelledby="login-role-label" aria-hidden="true">
+<button class="role-picker__option" id="login-role-organizer" type="button" role="option" aria-selected="false" data-login-role="organizer" data-label="Event organizer" data-description="Create and manage your events" tabindex="-1">
+                  <span class="role-picker__option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="5" width="16" height="15" rx="2.5" stroke="currentColor" stroke-width="1.8"/><path d="M8 3.5v3M16 3.5v3M4 9h16M8 13h3M8 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+                  <span class="role-picker__option-copy"><strong>Event organizer</strong><small>Create and manage your events</small></span><span class="role-picker__check" aria-hidden="true">✓</span>
+                </button>
+                <button class="role-picker__option" id="login-role-staff" type="button" role="option" aria-selected="false" data-login-role="staff" data-label="Staff / gate personnel" data-description="Verify tickets at assigned events" tabindex="-1">
+                  <span class="role-picker__option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5h16v12H4zM7 7.5V5h10v2.5M8 12h8M8 15.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="m16 15 1.5 1.5L20 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                  <span class="role-picker__option-copy"><strong>Staff / gate personnel</strong><small>Verify tickets at assigned events</small></span><span class="role-picker__check" aria-hidden="true">✓</span>
+                </button>
+                <button class="role-picker__option" id="login-role-attendee" type="button" role="option" aria-selected="false" data-login-role="attendee" data-label="Attendee" data-description="Book events and view your tickets" tabindex="-1">
+                  <span class="role-picker__option-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c.8-3.3 3.2-5 7-5s6.2 1.7 7 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+                  <span class="role-picker__option-copy"><strong>Attendee</strong><small>Book events and view your tickets</small></span><span class="role-picker__check" aria-hidden="true">✓</span>
+                </button>
+              </div>
             </div>
-            <div class="field">
-              <label for="login-password">Password</label>
-              <input id="login-password" name="password" type="password" autocomplete="current-password" required />
-            </div>
-            <button class="primary" type="submit">Sign in</button>
-          </form>
-        </section>
-        <section class="panel">
-          <h2>Create account</h2>
-          <form id="signup-form" class="stacked-form">
-            <div class="field">
-              <label for="signup-email">Email</label>
-              <input id="signup-email" name="email" type="email" autocomplete="email" required />
-            </div>
-            <div class="field">
-              <label for="signup-password">Password (at least 8 characters)</label>
-              <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required />
-            </div>
-            <div class="field">
-              <label for="signup-role">Account type</label>
-              <select id="signup-role" name="role" required>
-                <option value="attendee">Attendee</option>
-                <option value="organizer">Organizer</option>
-                <option value="staff">Staff</option>
-              </select>
-            </div>
-            <button class="primary" type="submit">Create account</button>
-          </form>
-        </section>
-      </div>
+            <input id="login-role" name="role" type="hidden" value="" />
+            <small class="field-hint" id="login-role-hint">Your account must already have this role. Choosing a role does not grant access.</small>
+          </div>
+          <div class="field"><label for="login-email">Email address</label><input id="login-email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required /></div>
+          <div class="field"><label for="login-password">Password</label><div class="password-field"><input id="login-password" name="password" type="password" autocomplete="current-password" required /><button class="password-toggle" type="button" data-toggle-password="login-password" aria-pressed="false">Show</button></div></div>
+          <button class="button button--primary button--wide" type="submit">Log in <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="account-switch">New to Group 47? <a href="/signup.html">Create an account</a></p>
+        <a class="account-back" href="/events.html">← Back to events</a>
+      </section>
     </main>
     <script type="module" src="/js/pages/login.js"></script>
     <script type="module" src="/js/navigation.js"></script>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#2e347f" />
+    <title>My bookings | Group 47</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header" id="site-header"></header>
+    <main class="page-shell dashboard-shell">
+      <section class="dashboard-welcome"><div><p class="eyebrow">Your Group 47</p><h1 id="welcome-heading">My bookings</h1><p>All your plans, tickets and event details in one place.</p></div><a class="button button--primary" href="/events.html">Find an event <span aria-hidden="true">↗</span></a></section>
+      <p id="status" class="status" role="status" aria-live="polite">Loading your bookings…</p>
+      <section class="stats-grid" aria-label="Booking overview">
+        <article class="stat-card"><span>Total bookings</span><strong id="stat-total">—</strong><small>Across your account</small></article>
+        <article class="stat-card"><span>Upcoming events</span><strong id="stat-upcoming">—</strong><small>Plans still ahead</small></article>
+        <article class="stat-card"><span>Tickets confirmed</span><strong id="stat-confirmed">—</strong><small>Paid and ready</small></article>
+      </section>
+      <section class="dashboard-section">
+        <div class="section-heading"><div><p class="eyebrow">Your activity</p><h2>Booking history</h2></div></div>
+        <div class="tabs" role="tablist" aria-label="Filter bookings">
+          <button id="tab-upcoming" class="tab-button is-active" type="button" role="tab" aria-selected="true" aria-controls="booking-list" data-booking-filter="upcoming">Upcoming</button>
+          <button id="tab-past" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="booking-list" data-booking-filter="past">Past</button>
+          <button id="tab-cancelled" class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="booking-list" data-booking-filter="cancelled">Cancelled</button>
+        </div>
+        <ul id="booking-list" class="booking-dashboard-list" role="tabpanel" aria-labelledby="tab-upcoming"></ul>
+      </section>
+      <section class="dashboard-section waitlist-panel">
+        <div class="section-heading"><div><p class="eyebrow">A seat might open up</p><h2>Your waitlist</h2></div></div>
+        <p id="waitlist-status" class="status" role="status" aria-live="polite"></p>
+        <ul id="waitlist-list" class="waitlist-list"></ul>
+      </section>
+    </main>
+    <footer class="site-footer" data-site-footer></footer>
+    <script type="module" src="/js/pages/my-bookings.js"></script>
+    <script type="module" src="/js/navigation.js"></script>
+  </body>
+</html>

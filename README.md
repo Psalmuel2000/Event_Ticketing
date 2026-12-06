@@ -1,4 +1,4 @@
-# Event Ticketing and Booking: Course Capstone
+# DSA 2.0 | Group 47 Event Ticketing Platform
 
 **Organizers publish events. Attendees buy tickets. Staff check people in with QR codes.**
 
@@ -99,11 +99,32 @@ Waitlist offers last 10 minutes. Pending bookings and accepted waitlist
 bookings hold seats for 10 minutes; a server maintenance job checks for expired
 bookings and offers every minute.
 Refund quotes are available on My Tickets before an attendee confirms a
-cancellation. My Tickets shows a signed QR code for every paid booking. Staff
-can check in paid tickets at `/checkin`. Login and
-check-in attempts are limited by IP. The API examples are in
+cancellation. My Tickets shows a separate signed QR code for every paid seat.
+Organizers can assign staff to an entire event or to selected ticket
+categories, such as Family or VIP. Category assignments restrict that staff
+member to those categories. At `/checkin`, staff can scan the signed QR code
+or enter the exact Ticket ID printed on the attendee ticket. The server checks
+the event assignment, paid booking and unused ticket status before admission.
+Login and check-in attempts are limited by IP. The API examples are in
 [docs/api-examples.md](docs/api-examples.md), and controls are summarized in
 [docs/security-checklist.md](docs/security-checklist.md).
 
-#   G r o u p 4 7 - e v e n t - t i c k e t i n g  
- 
+## Group 47 website
+
+The branded website uses the real event and booking APIs. Start at /, browse at /events.html, sign in at /login.html, register an attendee at /signup.html, and manage attendee tickets at /my-bookings.html and /tickets.html.
+Organizer event creation and management is at /organizer.html; event check-in is at /checkin.html. Organizers can manage only their own events and check in tickets for those events. Organizers can delete an owned event after pending/paid bookings are cancelled or refunded; checked-in tickets prevent deletion. Deleting also removes cancelled/refunded booking history, event tiers, waitlist entries, staff assignments and banner. Staff accounts are assigned to events by their organizer and can check in only those events. Only attendee accounts can book tickets, pay or join/accept waitlist offers. Organizer and staff accounts are provisioned locally with `npm run organizer:create` and `npm run staff:create`; public signup always creates an attendee account. The application supports attendee, organizer, and staff roles. Protected workspaces return 401 when signed out and 403 for the wrong role. Browser sessions use an HttpOnly cookie, and protected APIs also verify the current account role on every request.
+
+## Deploy to Vercel
+
+The Vercel adapter routes requests through the same Node.js server used locally,
+including protected pages and static files. Vercel Functions use an in-memory
+SQLite database in this configuration: data is temporary and can differ between
+function instances. This is suitable for a demo, not production ticket sales;
+use a persistent database before relying on bookings or accounts.
+
+Import the repository into Vercel with the project root as the root directory.
+No custom build command is required. Add `AUTH_TOKEN_SECRET` and
+`TICKET_TOKEN_SECRET` as Vercel environment variables for Preview and
+Production. Each value must be a different, randomly generated secret with at
+least 32 characters. The application can build without these values, but
+authentication and ticket signing require them at runtime.

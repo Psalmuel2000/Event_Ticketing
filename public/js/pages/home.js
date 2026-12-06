@@ -1,68 +1,77 @@
 import * as api from '../api.js';
-import { el, clear, formatMoney, formatDate } from '../ui.js';
+import { artworkFor, el, emptyState, eventCard } from '../ui.js';
 
-const form = document.querySelector('#filters');
-const list = document.querySelector('#events');
-const status = document.querySelector('#status');
-const citySelect = document.querySelector('#city');
+const featuredList = document.querySelector('#featured-events');
+const featuredStatus = document.querySelector('#featured-status');
+const upcomingList = document.querySelector('#upcoming-events');
+const upcomingStatus = document.querySelector('#upcoming-status');
+const categories = document.querySelector('#categories');
+const categoryStatus = document.querySelector('#category-status');
 
-function readFilters() {
-  const data = new FormData(form);
-  const maxNaira = data.get('maxPrice');
-  return {
-    q: data.get('q'),
-    city: data.get('city'),
-    sort: data.get('sort'),
-    // The screen takes naira; the API takes whole cents. Convert once, here.
-    maxPriceCents: maxNaira === '' ? undefined : Math.round(Number(maxNaira) * 100),
-  };
-}
-
-function card(event) {
-  return el('li', { class: 'card' }, [
-    el('h2', {}, [el('a', { href: `/event?id=${encodeURIComponent(event.id)}`, text: event.title })]),
-    el('p', { class: 'meta', text: `${event.city} · ${event.venue}` }),
-    el('p', { class: 'meta', text: formatDate(event.startsAt) }),
-    el('p', { class: 'price', text: `From ${formatMoney(event.minPriceCents)}` }),
-    event.seatsLeft === 0
-      ? el('p', { class: 'badge badge-soldout', text: 'Sold out' })
-      : el('p', { class: 'meta', text: `${event.seatsLeft} seats left` }),
+function categoryLink(category, count) {
+  const query = new URLSearchParams({ category });
+  return el('a', { class: 'category-tile', href: `/events.html?${query}` }, [
+    el('span', { class: 'category-tile__image' }, [el('img', { src: artworkFor(category), alt: '', loading: 'lazy', width: 240, height: 180 })]),
+    el('span', { class: 'category-tile__label' }, [
+      el('strong', { text: category }),
+      el('small', { text: `${count} ${count === 1 ? 'event' : 'events'}` }),
+    ]),
+    el('span', { class: 'category-tile__arrow', text: '↗', 'aria-hidden': 'true' }),
   ]);
 }
 
-async function load() {
-  status.textContent = 'Loading events…';
-  clear(list);
+function renderEmpty(list, message, actionHref = '/organizer.html', actionText = 'Create an event') {
+  list.replaceChildren(el('li', { class: 'event-grid__empty' }, [
+    emptyState({ title: 'The calendar is warming up', message, href: actionHref, action: actionText }),
+  ]));
+}
+
+async function loadHome() {
+  featuredStatus.textContent = 'Loading the latest events…';
+  upcomingStatus.textContent = 'Loading upcoming events…';
   try {
-    const { events } = await api.listEvents(readFilters());
-    if (events.length === 0) {
-      status.textContent = 'No events match. Try changing the filters.';
-      return;
+    const [newestResult, soonestResult] = await Promise.all([
+      api.listEvents({ sort: 'newest' }),
+      api.listEvents({ sort: 'date' }),
+    ]);
+    const newest = newestResult.events;
+    const soonest = soonestResult.events;
+    featuredList.replaceChildren();
+    upcomingList.replaceChildren();
+    categories.replaceChildren();
+
+    if (newest.length) {
+      const featured = newest.slice(0, 3);
+      featuredStatus.textContent = `${newest.length} published ${newest.length === 1 ? 'event' : 'events'} to explore`;
+      featuredList.append(...featured.map((event) => eventCard(event, { featured: true })));
+    } else {
+      featuredStatus.textContent = '';
+      renderEmpty(featuredList, 'There are no published events yet. Check back soon, or create the first event.', '/organizer.html', 'Organizer workspace');
     }
-    status.textContent = `${events.length} event(s) found`;
-    list.append(...events.map(card));
+
+    if (soonest.length) {
+      const upcoming = soonest.slice(0, 3);
+      upcomingStatus.textContent = `Showing ${upcoming.length} upcoming ${upcoming.length === 1 ? 'event' : 'events'}`;
+      upcomingList.append(...upcoming.map((event) => eventCard(event)));
+    } else {
+      upcomingStatus.textContent = '';
+      renderEmpty(upcomingList, 'New events will appear here when organizers publish them.', '/events.html', 'Explore events');
+    }
+
+    const categoryCounts = new Map();
+    for (const event of newest) {
+      const name = event.category || 'Community';
+      categoryCounts.set(name, (categoryCounts.get(name) ?? 0) + 1);
+    }
+    const entries = [...categoryCounts].sort(([a], [b]) => a.localeCompare(b));
+    categoryStatus.textContent = entries.length ? '' : 'Categories will appear here as events are published.';
+    categories.append(...entries.slice(0, 6).map(([category, count]) => categoryLink(category, count)));
   } catch (error) {
-    status.textContent = `Could not load events: ${error.message}`;
+    featuredStatus.className = 'status status--error';
+    featuredStatus.textContent = `We could not load events: ${error.message}`;
+    upcomingStatus.textContent = '';
+    categoryStatus.textContent = '';
   }
 }
 
-async function fillCities() {
-  try {
-    const { events } = await api.listEvents();
-    const cities = [...new Set(events.map((e) => e.city))].sort();
-    citySelect.append(...cities.map((city) => el('option', { value: city, text: city })));
-  } catch (error) {
-    status.textContent = `Could not load event filters: ${error.message}`;
-  }
-}
-
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  load();
-});
-for (const id of ['city', 'sort']) {
-  document.querySelector(`#${id}`).addEventListener('change', load);
-}
-
-await fillCities();
-await load();
+loadHome();

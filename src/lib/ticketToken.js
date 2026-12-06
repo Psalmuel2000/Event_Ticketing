@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const REFERENCE_PATTERN = /^[A-Z2-9]{8}$/;
+const TICKET_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function getTicketTokenSecret(secret = process.env.TICKET_TOKEN_SECRET) {
   if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32) {
@@ -25,18 +26,24 @@ function decodePayload(segment) {
   return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
 }
 
-export function signTicketToken(reference, {
+export function signTicketToken({ ticketId, reference, eventId }, {
   secret = process.env.TICKET_TOKEN_SECRET,
   now = Math.floor(Date.now() / 1000),
 } = {}) {
   const key = getTicketTokenSecret(secret);
+  if (typeof ticketId !== 'string' || !TICKET_ID_PATTERN.test(ticketId)) {
+    throw new TypeError('A ticket token needs a valid individual ticket ID');
+  }
   if (typeof reference !== 'string' || !REFERENCE_PATTERN.test(reference)) {
     throw new TypeError('A ticket token needs a valid booking reference');
+  }
+  if (typeof eventId !== 'string' || eventId.trim() === '' || eventId.length > 128) {
+    throw new TypeError('A ticket token needs a valid event ID');
   }
   if (!Number.isInteger(now) || now < 0) throw new TypeError('Ticket issued-at time must be a non-negative whole second');
 
   // Keep personal information out of the QR: this is the complete payload.
-  const encoded = encodePayload({ reference, iat: now });
+  const encoded = encodePayload({ ticketId, reference, eventId, iat: now });
   return `${encoded}.${signature(encoded, key).toString('base64url')}`;
 }
 
@@ -63,9 +70,14 @@ export function verifyTicketToken(token, {
   const payload = decodePayload(encoded);
   if (
     !payload ||
-    Object.keys(payload).length !== 2 ||
+    Object.keys(payload).length !== 4 ||
+    typeof payload.ticketId !== 'string' ||
+    !TICKET_ID_PATTERN.test(payload.ticketId) ||
     typeof payload.reference !== 'string' ||
     !REFERENCE_PATTERN.test(payload.reference) ||
+    typeof payload.eventId !== 'string' ||
+    payload.eventId.trim() === '' ||
+    payload.eventId.length > 128 ||
     !Number.isInteger(payload.iat) ||
     payload.iat < 0 ||
     payload.iat > now + 60

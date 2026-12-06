@@ -3,7 +3,7 @@ import { newId } from '../domain/ids.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { signToken } from '../lib/token.js';
 
-export const USER_ROLES = Object.freeze(['attendee', 'organizer', 'staff']);
+export const SIGNUP_ROLES = Object.freeze(['attendee']);
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVALID_CREDENTIALS = () => new DomainError('INVALID_CREDENTIALS', 'Email or password is incorrect');
@@ -33,7 +33,21 @@ function requirePassword(value) {
 }
 
 function publicUser(user) {
-  return { id: user.id, email: user.email, role: user.role };
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    ...(user.name ? { name: user.name } : {}),
+    ...(user.phone ? { phone: user.phone } : {}),
+  };
+}
+
+function optionalProfileText(value, field, maximum) {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string' || value.trim().length === 0 || value.trim().length > maximum) {
+    throw new DomainError('VALIDATION', `${field} must be between 1 and ${maximum} characters`);
+  }
+  return value.trim();
 }
 
 function emailTaken(error) {
@@ -50,9 +64,14 @@ export function createAuthService({ repository }) {
       const body = requireObject(input);
       const email = normalizedEmail(body.email);
       const password = requirePassword(body.password);
-      const role = body.role ?? 'attendee';
-      if (!USER_ROLES.includes(role)) {
-        throw new DomainError('VALIDATION', `role must be one of: ${USER_ROLES.join(', ')}`);
+      // Public registration always creates an attendee. Never accept a role
+      // from the request; organizers and staff are provisioned by an operator.
+      const role = 'attendee';
+
+      const name = optionalProfileText(body.name, 'name', 100);
+      const phone = optionalProfileText(body.phone, 'phone', 30);
+      if (phone && !/^[+0-9().\s-]+$/.test(phone)) {
+        throw new DomainError('VALIDATION', 'phone must contain only digits and common phone punctuation');
       }
 
       const existing = await repository.findUserByEmail(email);
@@ -62,6 +81,8 @@ export function createAuthService({ repository }) {
         id: newId(),
         email,
         role,
+        ...(name ? { name } : {}),
+        ...(phone ? { phone } : {}),
         passwordHash: hashPassword(password),
       };
       let saved;
@@ -97,5 +118,6 @@ export function createAuthService({ repository }) {
       if (!user?.passwordHash) throw new DomainError('UNAUTHENTICATED', 'A valid bearer token is required');
       return publicUser(user);
     },
+
   };
 }

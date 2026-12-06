@@ -41,8 +41,8 @@ function queryString(criteria = {}) {
   return query ? `?${query}` : '';
 }
 
-export async function signup({ email, password, role = 'attendee' }) {
-  return request('/api/auth/signup', { method: 'POST', body: { email, password, role } });
+export async function signup({ name, phone, email, password }) {
+  return request('/api/auth/signup', { method: 'POST', body: { name, phone, email, password } });
 }
 
 export async function login({ email, password }) {
@@ -52,6 +52,10 @@ export async function login({ email, password }) {
 export async function getCurrentUser() {
   const { user } = await request('/api/auth/me');
   return user;
+}
+
+export async function logout() {
+  return request('/api/auth/logout', { method: 'POST' });
 }
 
 export async function listEvents(criteria = {}) {
@@ -77,8 +81,41 @@ export async function listMyBookings() {
   return request('/api/bookings');
 }
 
-export async function getTicketToken(reference) {
-  return request(`/api/bookings/${encodeURIComponent(reference)}/ticket-token`);
+export async function listMyTickets() {
+  return request('/api/tickets');
+}
+
+export async function getTicketToken(reference, ticketId) {
+  const query = new URLSearchParams({ ticketId });
+  return request(`/api/bookings/${encodeURIComponent(reference)}/ticket-token?${query}`);
+}
+
+export async function listCheckinEvents() {
+  return request('/api/checkin/events');
+}
+
+export async function listEventStaff(eventId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/staff`);
+}
+
+export async function assignStaffToEvent(eventId, userId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/staff`, { method: 'POST', body: { userId } });
+}
+
+export async function removeStaffFromEvent(eventId, userId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/staff/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+}
+
+export async function assignStaffToTier(eventId, tierId, userId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/tiers/${encodeURIComponent(tierId)}/staff`, {
+    method: 'POST', body: { userId },
+  });
+}
+
+export async function removeStaffFromTier(eventId, tierId, userId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/tiers/${encodeURIComponent(tierId)}/staff/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
 }
 
 export async function checkInTicket({ ticketCode, eventId }) {
@@ -109,12 +146,40 @@ export async function listOrganizerEvents() {
   return request('/api/events/mine');
 }
 
+export async function listEventBookings(eventId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/bookings`);
+}
+
+export async function getOrganizerOverview() {
+  return request('/api/organizer/overview');
+}
+
 export async function createEvent(event) {
   return request('/api/events', { method: 'POST', body: event });
 }
 
+export async function updateEvent(eventId, fields) {
+  return request(`/api/events/${encodeURIComponent(eventId)}`, { method: 'PATCH', body: fields });
+}
+
+export async function deleteEvent(eventId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}`, { method: 'DELETE' });
+}
+
+export async function uploadEventBanner(eventId, dataUrl) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/banner`, { method: 'POST', body: { dataUrl } });
+}
+
+export async function removeEventBanner(eventId) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/banner`, { method: 'DELETE' });
+}
+
 export async function addTier(eventId, tier) {
   return request(`/api/events/${encodeURIComponent(eventId)}/tiers`, { method: 'POST', body: tier });
+}
+
+export async function updateTier(eventId, tierId, fields) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/tiers/${encodeURIComponent(tierId)}`, { method: 'PATCH', body: fields });
 }
 
 export async function publishEvent(eventId) {

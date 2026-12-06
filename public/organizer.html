@@ -3,48 +3,45 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Organizer dashboard | Event Ticketing</title>
+    <meta name="theme-color" content="#2e347f" />
+    <title>Organizer workspace | Group 47</title>
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
-    <header class="site-header">
-      <a class="brand" href="/">Event Ticketing</a>
-      <nav aria-label="Main navigation">
-        <a href="/">All events</a>
-        <a href="/login" data-session-control>Sign in</a>
-        <a href="/tickets">My tickets</a>
-      </nav>
-    </header>
-    <main>
-      <h1>Organizer dashboard</h1>
+    <header class="site-header" id="site-header"></header>
+    <main class="page-shell organizer-shell">
+      <section class="dashboard-welcome"><div><p class="eyebrow">Organizer workspace</p><h1>Bring your next event to life.</h1><p>Create a listing, add ticket tiers and publish when it’s ready.</p></div><span class="organizer-welcome-mark" aria-hidden="true">47</span></section>
       <p id="status" class="status" role="status" aria-live="polite">Checking your account…</p>
-      <section id="create-panel" class="panel" hidden>
-        <h2>Create an event</h2>
-        <form id="create-event-form" class="form-grid">
-          <div class="field">
-            <label for="event-title">Event title</label>
-            <input id="event-title" name="title" required />
-          </div>
-          <div class="field">
-            <label for="event-city">City</label>
-            <input id="event-city" name="city" required />
-          </div>
-          <div class="field">
-            <label for="event-venue">Venue</label>
-            <input id="event-venue" name="venue" />
-          </div>
-          <div class="field">
-            <label for="event-starts-at">Start date and time</label>
-            <input id="event-starts-at" name="startsAt" type="datetime-local" required />
-          </div>
-          <button class="primary" type="submit">Create draft event</button>
-        </form>
+      <section id="stats-panel" class="stats-grid" aria-label="Your event overview" hidden>
+        <article class="stat-card"><span>Your events</span><strong id="stat-events">—</strong><small>Published and draft listings</small></article>
+        <article class="stat-card"><span>Published</span><strong id="stat-published">—</strong><small>Visible to attendees</small></article>
+        <article class="stat-card"><span>Total bookings</span><strong id="stat-bookings">—</strong><small>Across your own events</small></article>
+        <article class="stat-card"><span>Net revenue</span><strong id="stat-revenue">—</strong><small>Demo payments after refunds</small></article>
+        <article class="stat-card"><span>Tickets available</span><strong id="stat-seats">—</strong><small>Across your published events</small></article>
       </section>
-      <section id="events-panel" class="panel" hidden>
-        <h2>Your events</h2>
-        <ul id="organizer-events" class="organizer-list"></ul>
+      <div class="organizer-layout">
+        <section id="create-panel" class="panel organizer-create-panel" hidden>
+          <div class="section-heading"><div><p class="eyebrow">Start with the details</p><h2>Create an event</h2><p class="section-heading__copy">Create a draft first. You can add tiers and publish it when it’s ready.</p></div></div>
+          <form id="create-event-form" class="stacked-form">
+            <div class="field"><label for="event-title">Event name</label><input id="event-title" name="title" maxlength="160" required placeholder="e.g. Lagos Creative Meetup" /></div>
+            <div class="form-row"><div class="field"><label for="event-city">City</label><input id="event-city" name="city" required placeholder="Lagos" /></div><div class="field"><label for="event-category">Category</label><select id="event-category" name="category" required><option>Music</option><option>Technology</option><option>Arts &amp; Culture</option><option>Business &amp; Networking</option><option>Food &amp; Drink</option><option>Sports &amp; Fitness</option><option selected>Community</option><option>Education</option></select></div></div>
+            <div class="field"><label for="event-venue">Venue</label><input id="event-venue" name="venue" placeholder="Venue or location name" /></div>
+            <div class="field"><label for="event-starts-at">Date and time</label><input id="event-starts-at" name="startsAt" type="datetime-local" required /></div>
+            <div class="field"><label for="event-description">About this event <span class="field-hint">Optional · up to 2,000 characters</span></label><textarea id="event-description" name="description" rows="4" maxlength="2000" placeholder="What should people look forward to?"></textarea></div>
+            <button class="button button--primary" type="submit">Create draft event</button>
+          </form>
+        </section>
+        <section id="events-panel" class="panel organizer-events-panel" hidden>
+          <div class="section-heading"><div><p class="eyebrow">Your listings</p><h2>Your events</h2></div></div>
+          <ul id="organizer-events" class="organizer-list"></ul>
+        </section>
+      </div>
+      <section id="recent-panel" class="panel organizer-events-panel recent-bookings-panel" hidden>
+        <div class="section-heading"><div><p class="eyebrow">Recent activity</p><h2>Recent bookings</h2></div></div>
+        <ul id="recent-bookings" class="recent-booking-list"></ul>
       </section>
     </main>
+    <footer class="site-footer" data-site-footer></footer>
     <script type="module" src="/js/pages/organizer.js"></script>
     <script type="module" src="/js/navigation.js"></script>
   </body>
