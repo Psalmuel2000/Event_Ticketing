@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import handler from '../api/dispatch/[...path].js';
+import handler from '../src/server.js';
 
 describe('Vercel function adapter', () => {
   const server = createServer(handler);
@@ -19,27 +19,27 @@ describe('Vercel function adapter', () => {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   });
 
-  it('serves API routes through the rewritten function path', async () => {
-    const response = await fetch(`${baseUrl}/api/dispatch/health?source=vercel`);
+  it('serves API routes through the root function', async () => {
+    const response = await fetch(`${baseUrl}/health?source=vercel`);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { status: 'ok' });
   });
 
-  it('serves public files through the root rewrite', async () => {
-    const response = await fetch(`${baseUrl}/api/dispatch/__vercel_root`);
+  it('serves the homepage through the root function', async () => {
+    const response = await fetch(`${baseUrl}/`);
     assert.equal(response.status, 200);
     assert.match(await response.text(), /Event Ticketing/);
   });
 
-  it('serves static assets through the rewritten function path', async () => {
-    const response = await fetch(`${baseUrl}/api/dispatch/css/styles.css?v=1`);
+  it('serves static assets through the root function', async () => {
+    const response = await fetch(`${baseUrl}/css/styles.css?v=1`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /^text\/css/);
     assert.match(await response.text(), /--ink:/);
   });
 
   it('keeps protected pages behind the existing role check', async () => {
-    const response = await fetch(`${baseUrl}/api/dispatch/organizer`);
+    const response = await fetch(`${baseUrl}/organizer`);
     assert.equal(response.status, 401);
     assert.match(await response.text(), /Sign in required/);
   });

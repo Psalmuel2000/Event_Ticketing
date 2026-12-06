@@ -63,6 +63,13 @@ export function startServer(port = PORT, databasePath = DATABASE_PATH) {
   return server;
 }
 
+let vercelServer;
+
+export default function vercelHandler(request, response) {
+  if (!vercelServer) vercelServer = createTicketingServer();
+  vercelServer.emit('request', request, response);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startServer();
 }
